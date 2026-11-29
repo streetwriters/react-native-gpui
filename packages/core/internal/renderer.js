@@ -16,7 +16,7 @@ const { execFileSync } = require('node:child_process');
 
 const RENDERERS = ['fabric', 'loom'];
 const JS_THREADS = ['background', 'main'];
-const PIN_PATH = path.join(__dirname, 'ReactGpui', 'loom-pin.json');
+const PIN_PATH = path.join(__dirname, '..', 'ReactGpui', 'loom-pin.json');
 
 const CONFIG_FILES = {
   darwin: 'macos',

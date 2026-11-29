@@ -289,7 +289,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tree="$(node packages/core/renderer.js tree "$GITHUB_WORKSPACE" | tail -n 1 | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).reactNativeDir')"
+          tree="$(node packages/core/internal/renderer.js tree "$GITHUB_WORKSPACE" | tail -n 1 | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).reactNativeDir')"
           test -d "$tree/ReactCommon"
           echo "LOOM_TREE=$tree" >> "$GITHUB_ENV"
           echo "Loom tree: $tree"

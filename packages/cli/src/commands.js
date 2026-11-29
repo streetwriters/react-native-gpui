@@ -155,7 +155,7 @@ function loadEngineBundle(projectRoot) {
     return null;
   }
   const { activeJsEngineBundle } = appRequire(
-    path.join(path.dirname(platformPackageJson), 'js-engine.js'),
+    path.join(path.dirname(platformPackageJson), 'internal', 'js-engine.js'),
   );
   return activeJsEngineBundle(projectRoot);
 }
@@ -168,6 +168,7 @@ function activeEngineName(projectRoot) {
         path.dirname(
           appRequire.resolve('@react-native-gpui/core/package.json'),
         ),
+        'internal',
         'js-engine.js',
       ),
     );

@@ -121,7 +121,7 @@ describe('makeMetroConfig', () => {
   // not in the app's graph, and RN's setup never runs.
   test('runs this package’s setup-env before the app entry', () => {
     expect(config.serializer.getModulesRunBeforeMainModule()).toEqual([
-      path.join(__dirname, 'setup-env.js'),
+      path.join(__dirname, 'internal', 'setup-env.js'),
     ]);
   });
 

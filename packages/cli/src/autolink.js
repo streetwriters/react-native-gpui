@@ -1098,8 +1098,9 @@ export function autolink({ projectRoot = process.cwd(), configFile } = {}) {
   // there rather than from the app.
   const platformRequire = createRequire(platformPackageJson);
   // The renderer decides which React Native tree the C++ and the codegen read.
-  const rendererSelection =
-    platformRequire('./renderer.js').resolveRenderer(projectRoot);
+  const rendererSelection = platformRequire(
+    './internal/renderer.js',
+  ).resolveRenderer(projectRoot);
   const { TypeScriptParser } = appRequire(
     '@react-native/codegen/lib/parsers/typescript/parser',
   );

@@ -2,6 +2,10 @@
 
 All notable changes to `@react-native-gpui/cli` are listed here. Each version's section becomes the notes of its GitHub release.
 
+## Unreleased
+
+- Reads `renderer.js` and `js-engine.js` from `@react-native-gpui/core`'s `internal/` folder, so it needs the core release that moved them.
+
 ## 0.87.0-alpha.5 - 2026-11-26
 
 - With the Loom renderer, the build downloads the Loom prebuilt runtime before Cargo runs, as it does for Fabric, and `project.desktop.prebuilt` `always` no longer fails for Loom. `package-desktop` finds the shared libraries of a Loom build, whose CMake folder is named `-loom` or `-loom-prebuilt`.

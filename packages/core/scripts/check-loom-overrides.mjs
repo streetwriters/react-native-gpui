@@ -13,7 +13,7 @@ const packageDir = path.resolve(
   '..',
 );
 const require = createRequire(import.meta.url);
-const { materializedTree } = require('../renderer.js');
+const { materializedTree } = require('../internal/renderer.js');
 const overrides = JSON.parse(
   readFileSync(path.join(packageDir, 'overrides.json'), 'utf8'),
 );

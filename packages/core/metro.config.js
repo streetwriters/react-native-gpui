@@ -2,13 +2,13 @@ const fs = require('fs');
 const path = require('path');
 const { createRequire } = require('module');
 const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
-const { activeJsEngineBundle } = require('./js-engine');
-const { resolveRenderer } = require('./renderer');
+const { activeJsEngineBundle } = require('./internal/js-engine');
+const { resolveRenderer } = require('./internal/renderer');
 
 const PACKAGE_NAME = '@react-native-gpui/core';
 const PACKAGE_DIR = __dirname;
 const ENTRY = path.join(PACKAGE_DIR, 'index.desktop.js');
-const SETUP_ENV = path.join(PACKAGE_DIR, 'setup-env.js');
+const SETUP_ENV = path.join(PACKAGE_DIR, 'internal', 'setup-env.js');
 const SRC_DIR = path.join(PACKAGE_DIR, 'src-gpui');
 const DESKTOP_SUFFIX = /\.desktop\.(?:js|ts|tsx)$/;
 // Some React Native modules ship only `.ios.js`/`.android.js`; desktop uses iOS's.
@@ -296,10 +296,15 @@ function makeMetroConfig({ projectRoot = process.cwd() } = {}) {
   const config = mergeConfig(getDefaultConfig(projectRoot), {
     watchFolders,
     // Leaves `Platform.OS` to the runtime: Metro would fold it to `desktop`.
-    transformerPath: path.join(PACKAGE_DIR, 'metro-transform-worker.js'),
+    transformerPath: path.join(
+      PACKAGE_DIR,
+      'internal',
+      'metro-transform-worker.js',
+    ),
     transformer: {
       babelTransformerPath: path.join(
         PACKAGE_DIR,
+        'internal',
         'metro-babel-transformer.js',
       ),
     },
