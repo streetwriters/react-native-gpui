@@ -65,6 +65,10 @@ export function cargoTargetDirectory(manifest, { cwd, env } = {}) {
 }
 
 /** Where the record of used units lives, inside the target directory. */
+// The directory `package-desktop` builds in, inside the app's target directory.
+// It is a target directory of its own and is pruned by its own builds.
+export const PACKAGING_TARGET = 'packaging';
+
 export const USAGE_FILE = '.rn-gpui-target-usage.json';
 
 /** `<package>-<hash>`, as Cargo names a unit's fingerprint and build directory. */
@@ -164,7 +168,11 @@ function profileDirs(targetDir) {
       entries = fs.readdirSync(absolute, { withFileTypes: true });
     } catch {}
     for (const entry of entries) {
-      if (entry.isDirectory() && !entry.name.startsWith('.')) {
+      if (
+        entry.isDirectory() &&
+        !entry.name.startsWith('.') &&
+        !(relative === '' && entry.name === PACKAGING_TARGET)
+      ) {
         visit(path.join(relative, entry.name), depth - 1);
       }
     }

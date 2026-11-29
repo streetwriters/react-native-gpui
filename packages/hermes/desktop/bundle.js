@@ -4,6 +4,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const PACKAGE_ROOT = path.resolve(__dirname, '..');
+const FETCH_SCRIPT = path.join(PACKAGE_ROOT, 'scripts', 'fetch-binaries.mjs');
 
 const PLATFORM_DIRECTORIES = {
   'darwin-arm64': 'darwin-arm64',
@@ -14,25 +15,68 @@ const PLATFORM_DIRECTORIES = {
   'win32-arm64': 'win32-arm64',
 };
 
-function compilerPath() {
+function hostDirectory() {
   const directory = PLATFORM_DIRECTORIES[`${process.platform}-${process.arch}`];
   if (!directory) {
     throw new Error(
-      `@react-native-gpui/hermes has no compiler for ${process.platform}-${process.arch}`,
+      `@react-native-gpui/hermes has no binaries for ${process.platform}-${process.arch}`,
     );
   }
-  const executable = process.platform === 'win32' ? 'hermesc.exe' : 'hermesc';
-  const candidate = path.join(PACKAGE_ROOT, 'bin', directory, executable);
+  return directory;
+}
+
+const VM_LIBRARY = {
+  darwin: 'libhermesvm.dylib',
+  linux: 'libhermesvm.so',
+  win32: 'hermesvm.dll',
+}[process.platform];
+
+function hostBinDirectory() {
+  const binRoot =
+    process.env.RN_GPUI_HERMES_BIN_ROOT || path.join(PACKAGE_ROOT, 'bin');
+  return path.join(binRoot, hostDirectory());
+}
+
+function compilerFile() {
+  return path.join(
+    hostBinDirectory(),
+    process.platform === 'win32' ? 'hermesc.exe' : 'hermesc',
+  );
+}
+
+// Downloads this host's VMs and compiler from the pinned release when any is
+// missing, with the script's progress on the terminal.
+function ensureBinaries() {
+  const dir = hostBinDirectory();
+  const wanted = [
+    compilerFile(),
+    path.join(dir, VM_LIBRARY),
+    path.join(dir, 'release', VM_LIBRARY),
+  ];
+  if (wanted.every(file => fs.existsSync(file))) return;
+  console.log('Downloading the Hermes binaries for this platform (once)');
+  execFileSync(
+    process.execPath,
+    [FETCH_SCRIPT, '--platform', hostDirectory()],
+    { cwd: PACKAGE_ROOT, stdio: 'inherit' },
+  );
+}
+
+function compilerPath() {
+  const candidate = compilerFile();
+  if (!fs.existsSync(candidate)) ensureBinaries();
   if (!fs.existsSync(candidate)) {
     throw new Error(
-      `hermesc not found at ${candidate}. Install the compiler with ` +
-        '`npm run fetch-binaries --workspace @react-native-gpui/hermes`.',
+      `hermesc not found at ${candidate} after downloading the Hermes binaries. ` +
+        `Install them by hand with \`node ${FETCH_SCRIPT} --from <hermes-zip>\`.`,
     );
   }
   return candidate;
 }
 
 module.exports = {
+  ensureBinaries,
+
   // Hermes bytecode is not source, so the transform must emit the profile the
   // Hermes parser and optimizer expect.
   metroConfig: () => ({

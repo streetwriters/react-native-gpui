@@ -28,6 +28,8 @@ Platform.constants.jsEngine; // {name: 'hermes', version: '…'}
 - [Node-API](native-modules-node-addons), for `.node` addons;
 - the Metro transform profile that Hermes needs.
 
+The binaries are not in the npm package. The first `run-desktop` or `package-desktop` downloads them for the platform from the package's GitHub release and shows its progress. To install them by hand, for example offline, run `node node_modules/@react-native-gpui/hermes/scripts/fetch-binaries.mjs --from <hermes-platform.zip>`.
+
 ## Writing an engine package
 
 An engine package declares itself in the `platforms.desktop.jsEngine` entry of its `react-native.config.js`. Core has no engine-specific code, so everything an engine provides is a capability it plugs in.
@@ -85,6 +87,7 @@ The module named by `bundle` may export:
 
 | Export                                                           | Purpose                                                                                                                     |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `ensureBinaries()`                                               | Installs what the engine needs on this machine. `run-desktop` calls it before it bundles or builds.                         |
 | `metroConfig()`                                                  | The Metro configuration the engine needs. For Hermes: `transformer.unstable_transformProfile = 'hermes-stable'`.            |
 | `compile({input, output, sourcemapInput, sourcemapOutput, dev})` | Compiles the bundle into the format the engine ships, and returns `{output}`. Without it, a release ships plain JavaScript. |
 | `bundleExtension`                                                | The file extension of the compiled bundle, such as `.hbc`. Defaults to `.js`.                                               |

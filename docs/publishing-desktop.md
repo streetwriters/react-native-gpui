@@ -47,7 +47,9 @@ The installer is unsigned unless `WINDOWS_CERTIFICATE_THUMBPRINT` is set to the 
 
 ## After packaging
 
-Packaging relinks the release binary without absolute runtime paths. As a result, `desktop/build/target/release/<app>` stops running from the checkout until `run-desktop --release` builds it again.
+Packaging builds in `packaging/` inside the target folder (`desktop/build/target/packaging` by default), because the binary it ships has no absolute runtime paths and is stripped. The binary `run-desktop --release` builds in `desktop/build/target/release` is not touched. The first package build compiles the dependencies once more, and later ones are incremental.
+
+Each run rebuilds `desktop/build/package` from scratch, so a file that a bundle hook no longer produces is not shipped.
 
 ## The C++ runtime on Windows
 

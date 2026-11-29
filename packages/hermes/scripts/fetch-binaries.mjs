@@ -339,6 +339,18 @@ function offline() {
   );
 }
 
+function progressLine(total) {
+  const mb = bytes => (bytes / 1024 ** 2).toFixed(1);
+  let received = 0;
+  return length => {
+    received += length;
+    const of = total
+      ? `${mb(received)} / ${mb(total)} MB (${Math.floor((received / total) * 100)}%)`
+      : `${mb(received)} MB`;
+    process.stderr.write(`\r  ${of}`);
+  };
+}
+
 /**
  * Follows redirects, streams the body to dest, and drops the authorization
  * header when a redirect leaves GitHub. Same behaviour as the prebuilt runtime
@@ -373,8 +385,14 @@ function download(url, dest, redirects = 0, headers = {}) {
           return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
         }
         const out = fs.createWriteStream(dest);
+        const total = Number(res.headers['content-length']) || 0;
+        const progress = process.stderr.isTTY ? progressLine(total) : null;
+        if (progress) res.on('data', chunk => progress(chunk.length));
         res.pipe(out);
-        out.on('finish', () => resolve());
+        out.on('finish', () => {
+          if (progress) process.stderr.write('\n');
+          resolve();
+        });
         out.on('error', reject);
         res.on('error', reject);
       },

@@ -14,6 +14,7 @@ import {
   toPackagerConfig,
 } from './package-desktop.js';
 import {
+  PACKAGING_TARGET,
   cargoBuildRecording,
   cargoTargetDirectory,
   pruneTarget,
@@ -218,6 +219,33 @@ function copyFontAssets(projectRoot, bundlePath, config) {
   for (const source of sources)
     copyDirectory(source.root, source.root, source.prefix);
   console.log(`Prepared ${copied} desktop font asset(s) in ${destination}`);
+}
+
+const defaultTargetDir = desktopRoot => path.join(desktopRoot, 'build/target');
+
+/**
+ * Where `package-desktop` builds: `packaging/` inside the app's target
+ * directory. A packaged binary has relative rpaths and is stripped, so sharing
+ * `release/` with `run-desktop --release` would leave that build unable to load
+ * its libraries.
+ */
+export function packagingTargetDir(projectRoot) {
+  const desktopRoot = path.join(projectRoot, 'desktop');
+  const env = { ...process.env };
+  if (
+    env.CARGO_TARGET_DIR === undefined &&
+    !cargoConfigSetsTargetDir(projectRoot)
+  ) {
+    env.CARGO_TARGET_DIR = defaultTargetDir(desktopRoot);
+  }
+  const base =
+    cargoTargetDirectory(path.join(desktopRoot, 'Cargo.toml'), {
+      cwd: projectRoot,
+      env,
+    }) ??
+    env.CARGO_TARGET_DIR ??
+    defaultTargetDir(desktopRoot);
+  return path.join(base, PACKAGING_TARGET);
 }
 
 function cargoConfigSetsTargetDir(projectRoot) {
@@ -520,6 +548,11 @@ export async function runDesktop({
   // active, and therefore which Metro transform and shipping format to use.
   const rnConfig = autolink({ projectRoot });
   const engineBundle = loadEngineBundle(projectRoot);
+  // Before the bundle is compiled and before CMake links the engine, so a first
+  // build downloads the engine's binaries here, with progress.
+  if (typeof engineBundle?.ensureBinaries === 'function') {
+    engineBundle.ensureBinaries();
+  }
 
   // What the runtime loads: the plain Metro bundle, or the engine's compiled
   // format (`.hbc` bytecode, for example).
@@ -678,7 +711,7 @@ export async function runDesktop({
     process.env.CARGO_TARGET_DIR === undefined &&
     !cargoConfigSetsTargetDir(projectRoot)
   ) {
-    cargoEnv.CARGO_TARGET_DIR = path.join(desktopRoot, 'build/target');
+    cargoEnv.CARGO_TARGET_DIR = defaultTargetDir(desktopRoot);
   }
   if (targetGcEnabled()) {
     // Cargo never cleans a target directory, so every build first drops the
@@ -1753,6 +1786,8 @@ export function stageBundle({
   engineName = activeEngineName(projectRoot),
 }) {
   const packageDir = path.join(projectRoot, 'desktop', 'build', 'package');
+  // Rebuilt from scratch, so a file a hook no longer produces does not ship.
+  fs.rmSync(packageDir, { recursive: true, force: true });
   fs.mkdirSync(packageDir, { recursive: true });
   const staged = path.join(packageDir, 'index.bundle');
   const source = build?.runtimeBundlePath;
@@ -1817,10 +1852,21 @@ function desktopCrateName(crateDir) {
  */
 export async function packageDesktop({
   projectRoot = process.cwd(),
-  targets,
-  outDir,
+  ...options
 } = {}) {
   projectRoot = path.resolve(projectRoot);
+  // Every step below reads the target directory from the environment.
+  const saved = process.env.CARGO_TARGET_DIR;
+  process.env.CARGO_TARGET_DIR = packagingTargetDir(projectRoot);
+  try {
+    return await packageDesktopIn({ projectRoot, ...options });
+  } finally {
+    if (saved === undefined) delete process.env.CARGO_TARGET_DIR;
+    else process.env.CARGO_TARGET_DIR = saved;
+  }
+}
+
+async function packageDesktopIn({ projectRoot, targets, outDir }) {
   const config = loadDesktopConfig(projectRoot, process.platform);
   // `--target` reaches the command as the string after the flag.
   const requested =
@@ -2024,15 +2070,30 @@ function ensureDsym({ crateDir, binaryName }) {
   // `dsymutil` writes the bundle read-only, and Cargo then cannot replace the
   // binary it belongs to: "failed to remove file … Operation not permitted". Make
   // it writable before removing it.
-  if (fs.existsSync(dsym)) fs.chmodSync(dsym, 0o755);
+  makeWritable(dsym);
   fs.rmSync(dsym, { recursive: true, force: true });
   try {
     execFileSync('dsymutil', [binary, '-o', dsym], { stdio: 'inherit' });
-    // `dsymutil` writes the bundle read-only, and Cargo then cannot replace the
-    // binary it belongs to: "failed to remove file … Operation not permitted".
-    if (fs.existsSync(dsym)) fs.chmodSync(dsym, 0o755);
+    makeWritable(dsym);
   } catch (error) {
     console.log(`could not write a dSYM for ${binaryName}: ${error.message}`);
+  }
+}
+
+/// Adds the owner's write bit to `file` and everything below it.
+function makeWritable(file) {
+  let stat;
+  try {
+    stat = fs.lstatSync(file);
+  } catch {
+    return;
+  }
+  if (stat.isSymbolicLink()) return;
+  // eslint-disable-next-line no-bitwise
+  fs.chmodSync(file, stat.mode | 0o200);
+  if (!stat.isDirectory()) return;
+  for (const entry of fs.readdirSync(file)) {
+    makeWritable(path.join(file, entry));
   }
 }
 
@@ -2082,10 +2143,11 @@ function copyDebugSymbols({ crateDir, binaryName, outDir }) {
   }
   for (const file of found) {
     const target = path.join(outDir, path.basename(file));
+    makeWritable(target);
     fs.rmSync(target, { recursive: true, force: true });
     fs.cpSync(file, target, { recursive: true });
     // A read-only directory here would make the next run fail to replace it.
-    fs.chmodSync(target, 0o755);
+    makeWritable(target);
     console.log(`debug symbols: ${target}`);
   }
 }
