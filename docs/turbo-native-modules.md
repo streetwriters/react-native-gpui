@@ -235,6 +235,10 @@ npx react-native run-desktop
 
 Codegen runs as part of the build, the module is compiled into the app, and `NativeLocalStorage` is available to JavaScript.
 
+## Modules in another runtime
+
+A library that runs JavaScript in a runtime of its own, such as a worker, gets the app's modules for it from `rngpui::createTurboModule(name, jsInvoker)` in `GpuiModules.h`. It passes that runtime's `CallInvoker`. The lookup goes through the app's C++ modules, the Rust modules, core's own modules and then React Native's, so `fetch`, `XMLHttpRequest`, `WebSocket`, `AppState` and `DeviceInfo` work in that runtime. The dev menu, LogBox and Animated modules belong to the app's main runtime, and the lookup returns null for them.
+
 ## Next steps
 
 - [Rust modules](native-modules-rust): asynchronous methods, objects, errors and events.

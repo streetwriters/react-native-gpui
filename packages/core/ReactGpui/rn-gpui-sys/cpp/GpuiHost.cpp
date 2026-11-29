@@ -29,6 +29,7 @@
 #include <react/renderer/runtimescheduler/RuntimeSchedulerCallInvoker.h>
 #include <react/renderer/scheduler/Scheduler.h>
 #include <react/runtime/PlatformTimerRegistryImpl.h>
+#include <react/runtime/ReactCxxTurboModuleProvider.h>
 #include <react/runtime/ReactHost.h>
 #if LOOM_RENDERER
 #include <react/renderer/loom/binding/LoomBinding.h>
@@ -1360,7 +1361,22 @@ std::shared_ptr<facebook::react::TurboModule> createTurboModule(
       return module;
     }
   }
-  return nullptr;
+  // The modules ReactHost builds itself (Networking, WebSocket, AppState,
+  // DeviceInfo, PlatformConstants, Blob, the defaults). The ones that need the
+  // main instance (dev settings, LogBox, Animated) stay unavailable.
+  const ReactCxxTurboModuleProvider fallback(
+      {},
+      jsInvoker,
+      [](facebook::jsi::Runtime&, const JsErrorHandler::ProcessedError& error) {
+        rn_gpui_log(3, error.message);
+      },
+      /* animatedNodesManagerProvider */ nullptr,
+      /* devServerHelper */ nullptr,
+      /* devUIDelegate */ nullptr,
+      /* logBoxSurfaceDelegate */ nullptr,
+      gpui_http_client_factory(),
+      getWebSocketClientFactory());
+  return fallback(name);
 }
 
 } // namespace rngpui

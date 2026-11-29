@@ -138,7 +138,10 @@ uint32_t argb(const facebook::react::SharedColor& color);
 GpuiModuleHooks& gpuiModuleHooks();
 
 // Resolves a TurboModule by name the way the main runtime does: the app's C++
-// provider, then the extension providers (Rust modules), then core's own. The
+// provider, then the extension providers (Rust modules), then core's own, then
+// React Native's (Networking, WebSocket, AppState, DeviceInfo,
+// PlatformConstants, Blob and the defaults). The dev, LogBox and Animated
+// modules belong to the main runtime and are not made here. The
 // module is made for `jsInvoker`, so a library that runs another JS runtime
 // (a worker) passes that runtime's invoker. Null when no module has the name.
 std::shared_ptr<facebook::react::TurboModule> createTurboModule(
