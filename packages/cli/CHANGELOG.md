@@ -2,13 +2,14 @@
 
 All notable changes to `@react-native-gpui/cli` are listed here. Each version's section becomes the notes of its GitHub release.
 
-## Unreleased
+## 0.87.0-alpha.6 - 2026-11-30
 
 - `package-desktop` builds in `packaging/` inside the target directory. It used to relink and strip the binary in `release/`, which `run-desktop --release` (and a `test-driver` build) also uses, so that binary failed to load its libraries afterwards.
 - The dSYM `package-desktop` writes, and the copy it puts beside the packages, are writable all the way down, so the next build can replace them ("failed to remove file … Operation not permitted").
 - `package-desktop` clears `desktop/build/package` before staging, so a file a bundle hook no longer produces is not shipped.
 - `run-desktop` and `package-desktop` call the JS engine's `ensureBinaries()` before bundling, so a first build downloads Hermes' VM and `hermesc` with progress instead of failing with "hermesc not found".
 - Reads `renderer.js` and `js-engine.js` from `@react-native-gpui/core`'s `internal/` folder, so it needs the core release that moved them.
+- Published from CI through npm trusted publishing (OIDC) instead of an npm token.
 
 ## 0.87.0-alpha.5 - 2026-11-26
 

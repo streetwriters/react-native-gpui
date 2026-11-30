@@ -2,6 +2,10 @@
 
 All notable changes to `@react-native-gpui/testing` are listed here. Each version's section becomes the notes of its GitHub release.
 
+## 0.87.0-alpha.4 - 2026-11-30
+
+- Published from CI through npm trusted publishing (OIDC) instead of an npm token.
+
 ## 0.87.0-alpha.3 - 2026-11-26
 
 - A `waitForIdle` the app does not answer in time reports what it was doing: the busy sources if `idleStatus` answers, or that the main thread is stalled, and the last lines of the app's log.

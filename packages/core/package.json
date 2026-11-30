@@ -1,6 +1,6 @@
 {
   "name": "@react-native-gpui/core",
-  "version": "0.87.0-alpha.5",
+  "version": "0.87.0-alpha.6",
   "description": "React Native platform powered by GPUI. Desktop React Native for macOS, Windows and Linux with one GPU-accelerated renderer.",
   "license": "MIT",
   "repository": {
@@ -63,7 +63,7 @@
     "react-native": "0.87.x"
   },
   "dependencies": {
-    "@react-native-gpui/codegen": "0.87.0-alpha.2",
+    "@react-native-gpui/codegen": "0.87.0-alpha.3",
     "its-fine": "2.1.1",
     "react-reconciler": "0.33.0"
   },

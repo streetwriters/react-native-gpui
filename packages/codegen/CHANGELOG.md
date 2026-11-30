@@ -2,6 +2,10 @@
 
 All notable changes to `@react-native-gpui/codegen` are listed here. Each version's section becomes the notes of its GitHub release.
 
+## 0.87.0-alpha.3 - 2026-11-30
+
+- Published from CI through npm trusted publishing (OIDC) instead of an npm token.
+
 ## 0.87.0-alpha.2 - 2026-11-26
 
 - The context of a component in a native tree runs `with_window` in the window the tree is shown in (the new `NativeCall::window`), so a command that needs a window works there too.
