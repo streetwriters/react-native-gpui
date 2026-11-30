@@ -2,6 +2,10 @@
 
 All notable changes to `@react-native-gpui/cli` are listed here. Each version's section becomes the notes of its GitHub release.
 
+## Unreleased
+
+- `package-desktop` writes its dSYM to `symbols/` beside the profile directory instead of `release/<app>.dSYM`. Cargo replaces that path with `unlink` on every build, which fails with "Operation not permitted" on macOS when it is a directory Cargo did not make, so a second `package-desktop` failed. A dSYM left in `release/` by an earlier version has to be deleted once.
+
 ## 0.87.0-alpha.6 - 2026-11-30
 
 - `package-desktop` builds in `packaging/` inside the target directory. It used to relink and strip the binary in `release/`, which `run-desktop --release` (and a `test-driver` build) also uses, so that binary failed to load its libraries afterwards.

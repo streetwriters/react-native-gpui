@@ -2055,26 +2055,37 @@ export function ensureCargoPackager() {
   );
 }
 
+/// Where `package-desktop` keeps the dSYM it writes: beside the profile
+/// directory, because Cargo manages `release/<app>.dSYM` itself.
+function symbolsDirectory(crateDir) {
+  return path.join(
+    path.dirname(targetProfileDir(crateDir, 'release')),
+    'symbols',
+  );
+}
+
 /**
- * Write the release dSYM if it is not there yet.
+ * Write the release dSYM.
  *
  * Cargo does not invoke `dsymutil`, so a binary built with `strip = "none"` still
- * has no dSYM until one is asked for. This must happen before `stripReleaseBinary`
- * — the debug info has to be in the binary to be collected out of it.
+ * has no usable dSYM until one is asked for. This must happen before
+ * `stripReleaseBinary` — the debug info has to be in the binary to be collected
+ * out of it.
+ *
+ * It is written outside the profile directory. Cargo replaces
+ * `release/<app>.dSYM` on every build with `unlink`, which fails with "Operation
+ * not permitted" on macOS when that path is a directory it did not make.
  */
 function ensureDsym({ crateDir, binaryName }) {
-  const profileDir = targetProfileDir(crateDir, 'release');
-  const binary = path.join(profileDir, binaryName);
-  const dsym = path.join(profileDir, `${binaryName}.dSYM`);
+  const binary = path.join(targetProfileDir(crateDir, 'release'), binaryName);
   if (!fs.existsSync(binary)) return;
-  // `dsymutil` writes the bundle read-only, and Cargo then cannot replace the
-  // binary it belongs to: "failed to remove file … Operation not permitted". Make
-  // it writable before removing it.
+  const directory = symbolsDirectory(crateDir);
+  const dsym = path.join(directory, `${binaryName}.dSYM`);
   makeWritable(dsym);
   fs.rmSync(dsym, { recursive: true, force: true });
+  fs.mkdirSync(directory, { recursive: true });
   try {
     execFileSync('dsymutil', [binary, '-o', dsym], { stdio: 'inherit' });
-    makeWritable(dsym);
   } catch (error) {
     console.log(`could not write a dSYM for ${binaryName}: ${error.message}`);
   }
@@ -2126,15 +2137,22 @@ function copyDebugSymbols({ crateDir, binaryName, outDir }) {
   // `.pdb` on Windows. The unpacked `.debug` file is listed too because a
   // toolchain that does not support packing falls back to it.
   const candidates = [
+    path.join(symbolsDirectory(crateDir), `${binaryName}.dSYM`),
     path.join(profileDir, `${binaryName}.dSYM`),
     path.join(profileDir, `${binaryName}.dwp`),
     path.join(profileDir, `${binaryName}.pdb`),
     path.join(profileDir, `${binaryName}.debug`),
   ];
   // A dSYM directory that exists but holds no DWARF is a leftover, not a result.
-  const found = candidates.filter(
-    file => fs.existsSync(file) && !isEmptyDirectory(file),
-  );
+  // The first of two files with one name wins: the dSYM written above, then
+  // Cargo's own.
+  const found = candidates
+    .filter(file => fs.existsSync(file) && !isEmptyDirectory(file))
+    .filter(
+      (file, index, all) =>
+        all.findIndex(other => path.basename(other) === path.basename(file)) ===
+        index,
+    );
   if (found.length === 0) {
     console.log(
       'no release debug file was produced; a crash report will not be symbolizable',
