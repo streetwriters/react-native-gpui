@@ -10,6 +10,10 @@ on:
         description: Check and pack everything, publish nothing
         type: boolean
         default: true
+      skip_ci:
+        description: Publish without a green CI run on this commit
+        type: boolean
+        default: false
 
 permissions:
   # The script creates a GitHub release for each package it publishes.
@@ -20,6 +24,8 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    env:
+      SKIP_CI: ${{ inputs.skip_ci && '--skip-ci' || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +54,7 @@ jobs:
           [ "$assets" = "6" ]
 
       - name: CI is green on this commit
+        if: ${{ !inputs.skip_ci }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -60,7 +67,7 @@ jobs:
       - name: Versions, metadata, tarballs and releases
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/ci/publish-npm.mjs --check-only
+        run: node scripts/ci/publish-npm.mjs --check-only $SKIP_CI
 
       - name: Publish
         env:
@@ -68,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ inputs.dry_run }}" = "true" ]; then
-            node scripts/ci/publish-npm.mjs --dry-run
+            node scripts/ci/publish-npm.mjs --dry-run $SKIP_CI
           else
-            node scripts/ci/publish-npm.mjs
+            node scripts/ci/publish-npm.mjs $SKIP_CI
           fi
