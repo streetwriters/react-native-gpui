@@ -1,8 +1,8 @@
 name: publish-npm
 
 # Publishes the @react-native-gpui packages to npm. Dispatch only; the default is
-# a dry run that checks everything and publishes nothing. Needs the NPM_TOKEN
-# repository secret for a real publish.
+# a dry run that checks everything and publishes nothing. Publishes through
+# npm trusted publishing (OIDC), so it needs no npm token.
 on:
   workflow_dispatch:
     inputs:
@@ -25,7 +25,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
 
       - name: Install
@@ -64,7 +64,6 @@ jobs:
 
       - name: Publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
