@@ -472,7 +472,8 @@ function main(argv) {
     );
   }
   if (!checkOnly && !dryRun) {
-    if (!run('npm', ['whoami']).ok)
+    // CI publishes through trusted publishing (OIDC), which has no login.
+    if (local && !run('npm', ['whoami']).ok)
       problems.push('npm: not logged in (npm login)');
     if (!stage && !run('gh', ['auth', 'status']).ok)
       problems.push('gh: not logged in (gh auth login)');
