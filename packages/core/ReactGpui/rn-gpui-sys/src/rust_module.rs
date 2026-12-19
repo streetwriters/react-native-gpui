@@ -479,3 +479,20 @@ mod tests {
 pub extern "C" fn rn_gpui_accessibility_active() -> bool {
     false
 }
+
+/// `NativeDOM.cpp` calls this hook, which the `rn-gpui` crate defines, for the
+/// same reason as `rn_gpui_accessibility_active`.
+///
+/// # Safety
+/// Matches the real hook: `dx` and `dy` are never written here.
+#[cfg(test)]
+#[no_mangle]
+pub unsafe extern "C" fn rn_gpui_live_scroll_delta(
+    _tag: i32,
+    _fabric_x: f32,
+    _fabric_y: f32,
+    _dx: *mut f32,
+    _dy: *mut f32,
+) -> bool {
+    false
+}

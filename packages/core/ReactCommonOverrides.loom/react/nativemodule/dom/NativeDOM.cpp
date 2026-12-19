@@ -8,6 +8,7 @@
 #include <react/nativemodule/dom/NativeDOM.h>
 #include <react/renderer/bridging/bridging.h>
 #include <react/renderer/components/root/RootShadowNode.h>
+#include <react/renderer/components/scrollview/ScrollViewShadowNode.h>
 #include <react/renderer/dom/DOM.h>
 #include <react/renderer/uimanager/PointerEventsProcessor.h>
 #include <react/renderer/uimanager/UIManagerBinding.h>
@@ -117,6 +118,62 @@ RootShadowNode::Shared getCurrentShadowTreeRevision(
 
   return getCurrentShadowTreeRevision(
       runtime, getShadowNode(runtime, nativeNodeReference)->getSurfaceId());
+}
+
+// The renderer's live scroll offset of a ScrollView, which is where the user
+// scrolled it to. ScrollViewState follows it after a delay, so a measurement
+// taken while scrolling reads a stale one.
+extern "C" bool rn_gpui_live_scroll_delta(
+    int32_t tag,
+    float fabricX,
+    float fabricY,
+    float* dx,
+    float* dy);
+#if defined(_MSC_VER)
+// The hook lives in the rn-gpui crate, which binaries linking only rn-gpui-sys
+// do not have, and MSVC has no weak symbols. A real definition wins.
+extern "C" bool rn_gpui_live_scroll_delta_default(
+    int32_t,
+    float,
+    float,
+    float*,
+    float*) {
+  return false;
+}
+#pragma comment( \
+    linker,      \
+    "/alternatename:rn_gpui_live_scroll_delta=rn_gpui_live_scroll_delta_default")
+#endif
+
+/**
+ * How far `shadowNode` has moved in the window since its ancestors'
+ * ScrollViewState was written, in the same terms as
+ * ScrollViewShadowNode::getContentOriginOffset.
+ */
+Point liveScrollShift(
+    const RootShadowNode::Shared& currentRevision,
+    const ShadowNode& shadowNode) {
+  Point shift{};
+  for (const auto& entry :
+       shadowNode.getFamily().getAncestors(*currentRevision)) {
+    auto* scrollView =
+        dynamic_cast<const ScrollViewShadowNode*>(&entry.first.get());
+    if (scrollView == nullptr) {
+      continue;
+    }
+    auto fabricOffset = scrollView->getStateData().contentOffset;
+    float dx = 0;
+    float dy = 0;
+    if (!rn_gpui_live_scroll_delta(
+            scrollView->getTag(), fabricOffset.x, fabricOffset.y, &dx, &dy)) {
+      continue;
+    }
+    auto moved = scrollView->getTransform() *
+        Vector{.x = -dx, .y = -dy, .z = 0.0f, .w = 1.0f};
+    shift.x += moved.x;
+    shift.y += moved.y;
+  }
+  return shift;
 }
 
 facebook::react::PointerEventsProcessor& getPointerEventsProcessorFromRuntime(
@@ -483,14 +540,15 @@ void NativeDOM::measure(
   }
 
   auto measureRect = dom::measure(currentRevision, *shadowNode);
+  auto shift = liveScrollShift(currentRevision, *shadowNode);
 
   callback(
       measureRect.x,
       measureRect.y,
       measureRect.width,
       measureRect.height,
-      measureRect.pageX,
-      measureRect.pageY);
+      measureRect.pageX + shift.x,
+      measureRect.pageY + shift.y);
 }
 
 void NativeDOM::measureInWindow(
@@ -505,7 +563,8 @@ void NativeDOM::measureInWindow(
   }
 
   auto rect = dom::measureInWindow(currentRevision, *shadowNode);
-  callback(rect.x, rect.y, rect.width, rect.height);
+  auto shift = liveScrollShift(currentRevision, *shadowNode);
+  callback(rect.x + shift.x, rect.y + shift.y, rect.width, rect.height);
 }
 
 void NativeDOM::measureLayout(

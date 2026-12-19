@@ -4,6 +4,8 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 
 ## Unreleased
 
+- `measure` and `measureInWindow` return where a view is now while its `ScrollView` is scrolling, or within 100 ms of it. Fabric's copy of the scroll offset follows by that delay, so a measurement taken then was off by the distance scrolled since (a hover card anchored to a row in a scrolling list landed away from it). The renderer publishes each scroll offset as it changes, and `NativeDOM` corrects the measurement by what Fabric has not caught up on. A scroll adds no Fabric commit. The Loom renderer's direct DOM path is unchanged.
+- A pointer left still while a `ScrollView` scrolls under it (wheel or momentum) hovers what scrolled under it, and the views it left and entered get their pointer events, without the pointer moving.
 - `gpui-fast` is pinned to `getpaseo/gpui-fast` `a6a037feeb46f8d7d7fd8f608699b6f3ae585f85` (disabling CoreGraphics font smoothing inside `begin_unsmoothed`), and `DesktopAppConfig::font_smoothing(bool)` exposes the canvas-only macOS font smoothing override before windows open (`None` by default to follow `AppleFontSmoothing`).
 - The test driver adds `modifiers`, `keyDown`, `keyUp`, and `logs` (capturing JS console/error and runtime log records in a bounded ring buffer), supports `tag` targeting on `mouseDown`/`mouseUp`/`mouseMove`, merges held modifier state across key and pointer commands, reports `focusedTag`/`focusedNode` in `focusReadout`, and includes `interactive` and `state` on `tree` nodes.
 - Double-clicking a `desktopDragRegion` on Linux now maximizes or restores the window via `zoom_window()` when resizable instead of hitting GPUI's no-op `titlebar_double_click()`.

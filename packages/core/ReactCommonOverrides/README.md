@@ -21,6 +21,10 @@ With the errata set, which is the default (`YGErrataAll`) and what `classic` con
 
 `ReactGpui/rn-gpui-sys/cpp/GpuiMountingManager.cpp` registers `LayoutConformanceComponentDescriptor`, so `experimental_LayoutConformance` creates a node on desktop.
 
+## NativeDOM: live scroll offsets
+
+`react/nativemodule/dom/NativeDOM.cpp` adds the renderer's live scroll offset of each `ScrollView` above a node to what `measure` (`pageX`, `pageY`) and `measureInWindow` return. Fabric's `ScrollViewState.contentOffset` follows the renderer's offset by `SCROLL_STATE_SYNC_DELAY`, so `dom::measure` and `dom::measureInWindow` read it stale while a view scrolls. The offsets come from `rn_gpui_live_scroll_delta`, defined by the `rn-gpui` crate (`live_scroll.rs`). `measureLayout` does not read scroll offsets, so it is unchanged.
+
 ## Loom variants
 
 `../ReactCommonOverrides.loom` holds the replacements of files that Loom also replaces. A Loom build compiles those and puts that directory first on the include path. `NativeDOM.cpp` and `NativeDOM.h` are Loom's files with the same two changes as the copies above (no backticks in `#pragma mark`, the header included through the override include path). Each entry in `../overrides.json` names the Loom file it came from and its hash (`loomBaseHash`); see `../ReactGpui/LOOM_PIN.md`.

@@ -338,6 +338,7 @@ impl ViewStore {
         }
         for tag in stale {
             self.nodes.remove(&tag);
+            crate::live_scroll::remove(tag);
             self.snapshots.remove(&tag);
             self.accessibility_modal_tags.remove(&tag);
             self.overlay_host.update(cx, |host, cx| {
@@ -639,7 +640,7 @@ impl ViewStore {
     /// Works out what the pointer is over again once the tree it is over has
     /// changed, the way a browser does after a layout: a view that mounts under
     /// a still pointer is hovered without the pointer moving.
-    fn schedule_hover_retarget(&self, cx: &mut Context<Self>) {
+    pub(crate) fn schedule_hover_retarget(&self, cx: &mut Context<Self>) {
         if !self.pointer_inside.get()
             || self.active_touch_target.is_some()
             || self.hover_retarget_pending.replace(true)
@@ -795,6 +796,7 @@ impl ViewStore {
                         }
                     }
                     self.nodes.remove(&op.tag);
+                    crate::live_scroll::remove(op.tag);
                     self.drop_snapshot(op.tag);
                     for observer in &observers {
                         observer.on_remove(op.tag, &handle, cx);

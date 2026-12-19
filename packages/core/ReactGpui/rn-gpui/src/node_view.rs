@@ -4615,12 +4615,13 @@ impl Render for RNNodeView {
                             (scroll.content_size.0 - frame.w).max(0.0),
                             (scroll.content_size.1 - frame.h).max(0.0),
                         );
+                        let tag = self.tag;
                         let position = self.parts_mut().position.clone();
                         let handle = self.parts_mut().handle.clone();
                         let scale = (scale_x, scale_y);
                         let view = cx.entity();
                         scroller =
-                            scroller.on_scroll(move |event: &gpui::ScrollEvent, _window, _cx| {
+                            scroller.on_scroll(move |event: &gpui::ScrollEvent, window, cx| {
                                 let delta = event.delta.pixel_delta(px(20.));
                                 let (dx, dy) = if horizontal {
                                     let swapped =
@@ -4640,11 +4641,12 @@ impl Render for RNNodeView {
                                     return;
                                 }
                                 position.set(next);
+                                follow_user_scroll(tag, next, cx);
                                 handle.set_offset(point(
                                     px(-next.x * scale.0),
                                     px(-next.y * scale.1),
                                 ));
-                                let _ = view.update(_cx, |_, cx| cx.notify());
+                                let _ = view.update(cx, |_, cx| cx.notify());
                             });
                     }
                     scroller = scroller.overflow_hidden().child(moved);
@@ -6351,6 +6353,7 @@ impl RNNodeView {
         cx: &mut Context<Self>,
     ) {
         self.parts_mut().position.set(offset);
+        crate::live_scroll::publish(self.tag, offset.x, offset.y);
         self.parts_mut().handle_stale = true;
         cx.notify();
         let host = host.clone();
@@ -6721,6 +6724,20 @@ const SCROLL_IDLE: std::time::Duration = std::time::Duration::from_millis(120);
 #[cfg(not(target_os = "macos"))]
 const FLICK_IDLE: std::time::Duration = std::time::Duration::from_millis(40);
 
+/// The user scrolled scroll view `tag` to `offset`. Measurements see it at once
+/// instead of when Fabric catches up, and a pointer left where it was hovers
+/// what moved under it.
+fn follow_user_scroll(tag: i32, offset: Point<f32>, cx: &mut App) {
+    let Some(store) = crate::store::store_from(cx) else {
+        return;
+    };
+    // A scroll still animating when its view unmounts must not leave an entry.
+    if store.read(cx).nodes.contains_key(&tag) {
+        crate::live_scroll::publish(tag, offset.x, offset.y);
+    }
+    store.update(cx, |store, cx| store.schedule_hover_retarget(cx));
+}
+
 struct Scroller {
     tag: i32,
     position: Rc<Cell<Point<f32>>>,
@@ -7025,6 +7042,7 @@ impl Scroller {
             return;
         }
         self.position.set(offset);
+        follow_user_scroll(self.tag, offset, cx);
         let Some(store) = cx.try_global::<crate::store::StoreGlobal>() else {
             return;
         };

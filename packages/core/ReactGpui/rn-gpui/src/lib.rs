@@ -20,6 +20,7 @@ pub(crate) mod host;
 pub mod host_component;
 pub(crate) mod image_loader;
 pub(crate) mod interaction;
+pub(crate) mod live_scroll;
 mod modifier_keys;
 pub mod native_surface;
 pub mod native_tree;
