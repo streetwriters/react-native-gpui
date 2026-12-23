@@ -94,17 +94,19 @@ impl log::Log for SmokeLogger {
 
 /// Installs the process logger. Smoke mode wraps `env_logger` so a JS error can
 /// fail the run; otherwise this is the usual one-line init.
-fn install_logger(smoke: bool) {
+fn install_logger(smoke: bool, app_id: &str) {
     let inner = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
         .format_timestamp_millis()
         .build();
     let max_level = inner.filter();
-    if smoke {
-        log::set_boxed_logger(Box::new(SmokeLogger { inner })).expect("install the smoke logger");
+    let logger: Box<dyn log::Log> = if smoke {
+        Box::new(SmokeLogger { inner })
     } else {
-        log::set_boxed_logger(Box::new(inner)).expect("install the logger");
-    }
-    log::set_max_level(max_level);
+        Box::new(inner)
+    };
+    log::set_boxed_logger(crate::report::with_log_file(logger, app_id))
+        .expect("install the logger");
+    log::set_max_level(max_level.max(log::LevelFilter::Warn));
 }
 
 /// Starts the smoke deadline. A run that never draws a frame has to fail on its
@@ -557,6 +559,8 @@ async fn flush_js(host: &Host, cx: &mut gpui::AsyncApp) {
 pub(crate) enum MainEvent {
     Mount(MountBatch),
     SurfaceStopped(i32),
+    /// JavaScript threw an error React Native calls fatal.
+    JsFatal,
     AnimatedProps(rn_gpui_sys::ffi::AnimatedPropsFlat),
     AnimatedActivity(bool),
     TextInputCommand {
@@ -1104,7 +1108,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
     rn_gpui_sys::note_main_thread();
     rn_gpui_module::note_main_thread();
     let smoke = smoke_enabled();
-    install_logger(smoke);
+    install_logger(smoke, &config.app_id);
     #[cfg(target_os = "windows")]
     use_utf8_paths();
     if smoke {
@@ -1251,6 +1255,10 @@ pub fn run_with(mut config: DesktopAppConfig) {
     let surface_tx = tx.clone();
     let _ = rn_gpui_sys::SURFACE_STOPPED_HANDLER.set(Box::new(move |surface_id: i32| {
         let _ = surface_tx.send_blocking(MainEvent::SurfaceStopped(surface_id));
+    }));
+    let fatal_tx = tx.clone();
+    let _ = rn_gpui_sys::JS_FATAL_HANDLER.set(Box::new(move || {
+        let _ = fatal_tx.send_blocking(MainEvent::JsFatal);
     }));
     let animated_tx = tx.clone();
     let _ = rn_gpui_sys::ANIMATED_PROPS_HANDLER.set(Box::new(move |props| {
@@ -1555,8 +1563,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
         crate::accessibility::install_announcer();
         startup_trace("bundle load start");
         if !host.load_script(&bundle, &source_url) {
-            log::error!("load_script failed for {bundle}");
-            std::process::exit(1);
+            crate::report::startup_failed(&format!("{bundle} could not be loaded."));
         }
         crate::desktop::deep_link::mark_ready(host.clone());
         startup_trace("bundle load end");
@@ -1696,7 +1703,9 @@ pub fn run_with(mut config: DesktopAppConfig) {
             let root = root.clone();
             move |_window, _cx| root
         })
-        .expect("failed to open the GPUI window");
+        .unwrap_or_else(|error| {
+            crate::report::startup_failed(&format!("Its window could not be opened: {error:#}"))
+        });
         startup_trace("window open");
         if show_behind {
             let _ = window.update(cx, |_root, window, _cx| {
@@ -2569,6 +2578,11 @@ pub fn run_with(mut config: DesktopAppConfig) {
                             rn_gpui_sys::ffi::rn_gpui_rust_module_clear_pending();
                         }
                         store.update(cx, |store, cx| store.surface_stopped(surface_id, cx));
+                    }
+                    MainEvent::JsFatal => {
+                        if !dev_mode() {
+                            cx.update(crate::report::js_failed);
+                        }
                     }
                     MainEvent::DevMenuShow => {
                         cx.update(|cx| crate::desktop::dev_menu::show(cx));

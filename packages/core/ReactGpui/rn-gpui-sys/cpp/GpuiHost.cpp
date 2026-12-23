@@ -45,10 +45,32 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <mutex>
 #include <optional>
 #include <unordered_map>
 #include <utility>
+
+namespace {
+
+// Logs what ended the process: an exception nothing caught reaches no logger
+// otherwise.
+[[noreturn]] void reportTerminate() {
+  std::string reason = "std::terminate was called";
+  if (const auto error = std::current_exception()) {
+    try {
+      std::rethrow_exception(error);
+    } catch (const std::exception& exception) {
+      reason = std::string("uncaught C++ exception: ") + exception.what();
+    } catch (...) {
+      reason = "uncaught C++ exception";
+    }
+  }
+  rngpui::rn_gpui_log(3, reason);
+  std::abort();
+}
+
+} // namespace
 
 namespace rngpui {
 #if LOOM_RENDERER
@@ -456,6 +478,7 @@ GpuiHost::GpuiHost(
     rust::Str jsEngine,
     rust::Str jsThread,
     bool devMode) {
+  std::set_terminate(reportTerminate);
   // Engine packages register themselves here (the generated
   // rn_gpui_install_modules()), so the registry is populated before the
   // app's choice (`RN_GPUI_JS_ENGINE` / DesktopAppConfig::js_engine) is applied
@@ -628,6 +651,9 @@ GpuiHost::GpuiHost(
             entry += ")";
           rn_gpui_log(3, entry);
         }
+        if (error.isFatal) {
+          rn_gpui_on_js_fatal();
+        }
       },
       /* logger */
       [](const std::string& message, unsigned int level) {
@@ -639,6 +665,8 @@ GpuiHost::GpuiHost(
       /* animatedNodesManagerProvider */ animatedNodesManagerProvider_,
       /* bindingsInstallFunc */
       [this](facebook::jsi::Runtime& runtime) {
+        // MSVC keeps a terminate handler per thread.
+        std::set_terminate(reportTerminate);
 #if LOOM_RENDERER
         // A new instance has a new animation backend that has started nothing:
         // an animation of the old one that resumed the frame source as it was

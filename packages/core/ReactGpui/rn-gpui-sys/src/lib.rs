@@ -390,6 +390,8 @@ pub mod ffi {
         /// can skip formatting a message nobody reads.
         fn rn_gpui_log_enabled(level: i32) -> bool;
         fn rn_gpui_on_surface_stopped(surface_id: i32);
+        /// JavaScript threw an error React Native calls fatal.
+        fn rn_gpui_on_js_fatal();
     }
 
     extern "Rust" {
@@ -746,6 +748,7 @@ pub type PrepareHandler =
 pub static PREPARE_HANDLER: OnceLock<PrepareHandler> = OnceLock::new();
 pub static LINES_HANDLER: OnceLock<LinesHandler> = OnceLock::new();
 pub static MEASURE_HANDLER: OnceLock<MeasureHandler> = OnceLock::new();
+pub static JS_FATAL_HANDLER: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
 pub static SURFACE_STOPPED_HANDLER: OnceLock<SurfaceStoppedHandler> = OnceLock::new();
 pub static ANIMATED_PROPS_HANDLER: OnceLock<AnimatedPropsHandler> = OnceLock::new();
 pub static ANIMATED_ACTIVE_HANDLER: OnceLock<AnimatedActiveHandler> = OnceLock::new();
@@ -851,6 +854,12 @@ fn rn_gpui_on_surface_stopped(surface_id: i32) {
         None => log::debug!(
             "rn_gpui_on_surface_stopped({surface_id}): no handler registered yet — dropped"
         ),
+    }
+}
+
+fn rn_gpui_on_js_fatal() {
+    if let Some(handler) = JS_FATAL_HANDLER.get() {
+        handler();
     }
 }
 

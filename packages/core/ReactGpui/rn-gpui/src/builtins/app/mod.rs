@@ -38,6 +38,22 @@ fn beep() {
     let _ = std::io::stderr().write_all(b"\x07");
 }
 
+/// Starts another copy of the app with the same arguments, which takes over once
+/// this one ends.
+pub(crate) fn start_again() -> Result<(), String> {
+    let executable =
+        std::env::current_exe().map_err(|error| format!("the executable is unknown: {error}"))?;
+    std::process::Command::new(executable)
+        .args(std::env::args().skip(1))
+        .env(
+            crate::desktop::deep_link::RELAUNCHED_FROM,
+            std::process::id().to_string(),
+        )
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("the app could not be started: {error}"))
+}
+
 impl NativeGpuiAppSpec for AppModule {
     const THREAD: ModuleThread = ModuleThread::Main;
 
@@ -58,16 +74,7 @@ impl NativeGpuiAppSpec for AppModule {
     }
 
     async fn relaunch(&self) -> Result<(), ModuleError> {
-        let executable = std::env::current_exe()
-            .map_err(|error| ModuleError::new(format!("the executable is unknown: {error}")))?;
-        std::process::Command::new(executable)
-            .args(std::env::args().skip(1))
-            .env(
-                crate::desktop::deep_link::RELAUNCHED_FROM,
-                std::process::id().to_string(),
-            )
-            .spawn()
-            .map_err(|error| ModuleError::new(format!("the app could not be started: {error}")))?;
+        start_again().map_err(ModuleError::new)?;
         on_main(|cx| cx.quit()).await
     }
 

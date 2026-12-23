@@ -27,6 +27,9 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - Quitting no longer runs C++ destructors while the JavaScript and network threads still use the objects, which could end in a crash report.
 - `App.relaunch()` works in a single-instance app: the new copy waits for the old one to end, where it handed over its arguments and quit as well.
 - Apps no longer compile an AV1 encoder and other image formats nothing asks for. PNG, JPEG, WebP, GIF, BMP, TIFF and ICO images are read as before.
+- A release build writes warnings and errors to a log file in the app's data folder: JavaScript errors with their stack, Rust panics with a backtrace, and uncaught C++ exceptions. `RN_GPUI_LOG_FILE` names another file.
+- An app that cannot start, because its bundle is missing or its window cannot be opened, shows a system message with the reason instead of ending without a word.
+- After an error React Native calls fatal, a release build asks whether to restart the app. It left an empty window.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

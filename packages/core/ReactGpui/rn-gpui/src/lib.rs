@@ -46,6 +46,7 @@ mod wheel;
 
 mod bootstrap;
 mod http_client;
+mod report;
 mod resources;
 pub use animation_policy::animations_disabled;
 pub use app_hooks::{register_app_init, register_asset_source, register_root_wrapper};
