@@ -31,6 +31,12 @@
 #include <windows.h>
 #endif
 
+namespace rngpui {
+/// The file the system keeps its trusted certificates in, or an empty string
+/// where they are not in a file (GpuiNetworkConfig.cpp).
+std::string systemCaBundle();
+} // namespace rngpui
+
 namespace facebook::react {
 
 namespace {
@@ -228,7 +234,11 @@ void WebSocketClient::connect(
   }
   if (impl_->uri_->scheme() == "wss") {
     try {
-      impl_->tlsContext_.set_default_verify_paths();
+      if (const auto bundle = rngpui::systemCaBundle(); !bundle.empty()) {
+        impl_->tlsContext_.load_verify_file(bundle);
+      } else {
+        impl_->tlsContext_.set_default_verify_paths();
+      }
     } catch (const std::exception& error) {
       LOG(WARNING) << "[gpui-ws] OpenSSL default trust paths unavailable: "
                    << error.what();

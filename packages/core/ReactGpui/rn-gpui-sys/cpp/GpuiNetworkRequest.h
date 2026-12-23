@@ -8,7 +8,11 @@
 
 namespace rngpui {
 
-// Sets the proxy and resolver options of one request.
+// The file the system keeps its trusted certificates in, or an empty string
+// where they are not in a file.
+std::string systemCaBundle();
+
+// Sets the certificate, proxy and resolver options of one request.
 void applyNetworkConfig(CURL* handle, const std::string& url);
 
 // After a request failed to resolve its host: moves it to the next

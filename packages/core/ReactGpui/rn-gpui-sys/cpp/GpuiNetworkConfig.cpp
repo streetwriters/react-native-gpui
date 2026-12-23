@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstdlib>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -522,7 +524,42 @@ rust::String rn_gpui_network_proxy_for(rust::Str url) {
   return proxy ? *proxy : "DIRECT";
 }
 
+std::string systemCaBundle() {
+#if defined(__linux__)
+  // Where the distributions keep it; OpenSSL's own default is the path of the
+  // machine the runtime was built on.
+  static const std::string found = [] {
+    std::vector<const char*> candidates{
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+        "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+        "/etc/ssl/ca-bundle.pem",
+        "/etc/ssl/cert.pem"};
+    if (const char* chosen = std::getenv("SSL_CERT_FILE")) {
+      candidates.insert(candidates.begin(), chosen);
+    }
+    for (const auto* candidate : candidates) {
+      if (std::ifstream(candidate).good()) {
+        return std::string(candidate);
+      }
+    }
+    return std::string{};
+  }();
+  return found;
+#else
+  return {};
+#endif
+}
+
 void applyNetworkConfig(CURL* handle, const std::string& url) {
+#if defined(_WIN32)
+  // OpenSSL has no roots of its own on Windows: use the system's store.
+  curl_easy_setopt(
+      handle, CURLOPT_SSL_OPTIONS, static_cast<long>(CURLSSLOPT_NATIVE_CA));
+#endif
+  if (const auto bundle = systemCaBundle(); !bundle.empty()) {
+    curl_easy_setopt(handle, CURLOPT_CAINFO, bundle.c_str());
+  }
   Config snapshot;
   {
     std::lock_guard<std::mutex> lock(configMutex);
