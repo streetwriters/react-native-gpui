@@ -46,17 +46,17 @@ impl LogFile {
 
     /// Keeps the full log as `<name>.previous.log` and starts a new one.
     fn rotate(&mut self) -> std::io::Result<()> {
-        std::fs::copy(&self.path, self.path.with_extension("previous.log"))?;
-        self.file.set_len(0)?;
-        self.size = 0;
+        std::fs::rename(&self.path, self.path.with_extension("previous.log"))?;
+        *self = Self::open(&self.path)?;
         Ok(())
     }
 }
 
 impl Write for LogFile {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        if self.size >= LOG_LIMIT {
-            self.rotate()?;
+        // Without a new file, the full one goes on.
+        if self.size >= LOG_LIMIT && self.rotate().is_err() {
+            self.size = 0;
         }
         let written = self.file.write(bytes)?;
         self.size += written as u64;
