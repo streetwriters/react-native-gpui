@@ -384,6 +384,9 @@ void GpuiMountingManager::observeMutation(
       }
       const auto componentName =
           std::string(mutation.newChildShadowView.componentName);
+      if (componentName == "Paragraph" && !routes_.event) {
+        registerNestedText(mutation.newChildShadowView);
+      }
       if (componentName == "ScrollView") {
         auto state =
             std::dynamic_pointer_cast<const ConcreteState<ScrollViewState>>(
@@ -448,6 +451,7 @@ void GpuiMountingManager::observeMutation(
       animatedViews_.erase(mutation.oldChildShadowView.tag);
       const auto tag = mutation.oldChildShadowView.tag;
       emitters_.erase(tag);
+      forgetNestedText(tag);
       scrollStates_.erase(mutation.oldChildShadowView.tag);
       modalStates_.erase(mutation.oldChildShadowView.tag);
       hostStates_.erase(mutation.oldChildShadowView.tag);
@@ -822,6 +826,41 @@ void GpuiMountingManager::setWindowTopInset(float top) {
   for (const auto& observer : gpuiExtensionHooks().windowInsetsObservers) {
     observer(top, 0.0f, 0.0f, 0.0f);
   }
+}
+
+// A nested `Text` has no view of its own: its events go out through the emitter
+// its fragments of the paragraph carry.
+void GpuiMountingManager::registerNestedText(const ShadowView& paragraph) {
+  forgetNestedText(paragraph.tag);
+  const auto state =
+      std::dynamic_pointer_cast<const ConcreteState<ParagraphState>>(
+          paragraph.state);
+  if (!state) {
+    return;
+  }
+  std::vector<Tag> nested;
+  for (const auto& fragment :
+       state->getData().attributedString.getFragments()) {
+    const auto& parent = fragment.parentShadowView;
+    if (parent.tag != paragraph.tag && parent.eventEmitter) {
+      emitters_[parent.tag] = parent.eventEmitter;
+      nested.push_back(parent.tag);
+    }
+  }
+  if (!nested.empty()) {
+    nestedText_[paragraph.tag] = std::move(nested);
+  }
+}
+
+void GpuiMountingManager::forgetNestedText(Tag paragraph) {
+  const auto found = nestedText_.find(paragraph);
+  if (found == nestedText_.end()) {
+    return;
+  }
+  for (const auto nested : found->second) {
+    emitters_.erase(nested);
+  }
+  nestedText_.erase(found);
 }
 
 void GpuiMountingManager::dispatchEvent(

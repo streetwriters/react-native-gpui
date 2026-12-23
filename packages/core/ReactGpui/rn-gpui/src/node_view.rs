@@ -256,7 +256,7 @@ fn dispatch_right_press(
         let this = entity.read(cx);
         (
             crate::events::context_menu_owner(cx, this),
-            crate::events::target(cx, this),
+            crate::events::target_at(cx, this, event.position),
         )
     };
     if let Some(target) = target.as_ref() {
@@ -464,7 +464,7 @@ fn dispatch_pointer_button(
     };
     let target = {
         let this = node.read(cx);
-        crate::events::target(cx, this)
+        crate::events::target_at(cx, this, event.position)
     };
     let Some(target) = target else {
         return;
@@ -590,6 +590,20 @@ impl RNNodeView {
     /// for every other node.
     pub(crate) fn input(&self) -> &crate::builtins::textinput::input::TextInputState {
         self.text_input.as_deref().unwrap_or(&NO_TEXT_INPUT)
+    }
+
+    /// The nested `Text` painted at a point of this node's box, if any.
+    pub(crate) fn nested_text_at(&self, x: f32, y: f32) -> Option<i32> {
+        let paragraph = self
+            .paragraph
+            .as_ref()
+            .filter(|_| self.component == "Paragraph")
+            .filter(|paragraph| paragraph.fragments.iter().any(|part| part.nested_tag != 0))?;
+        let insets = self.view.content_insets;
+        let width = (self.frame.w - insets.left - insets.right).max(0.0);
+        let index = crate::text::TextMap::new(paragraph, width)?
+            .character_at(x - insets.left, y - insets.top)?;
+        crate::text::nested_tag_at(paragraph, index)
     }
 
     /// The node's text input state, made for a node that has none.
@@ -3209,6 +3223,7 @@ impl RNNodeView {
                     text_transform: 0,
                     font_variant: 0,
                     background_color: 0,
+                    nested_tag: 0,
                 });
         } else {
             paragraph.fragments[0].text = visible;
@@ -5634,7 +5649,7 @@ impl RNNodeView {
                     let (target, is_text_input, selectable_text) = {
                         let this = node.read(cx);
                         (
-                            crate::events::target(cx, this),
+                            crate::events::target_at(cx, this, event.position),
                             this.component == "TextInput",
                             crate::builtins::text_select::is_selectable(this),
                         )
@@ -5754,7 +5769,7 @@ impl RNNodeView {
                     let (hit_target, selecting, selecting_text) = {
                         let this = node.read(cx);
                         (
-                            crate::events::target(cx, this),
+                            crate::events::target_at(cx, this, event.position),
                             this.component == "TextInput"
                                 && this.input().selection_anchor.is_some(),
                             this.text_selection_anchor.is_some(),
@@ -5818,7 +5833,9 @@ impl RNNodeView {
                     let native_press = crate::events::native_press()
                         || active_target.as_ref().is_some_and(|target| {
                             crate::store::store_from(cx)
-                                .and_then(|store| store.read(cx).nodes.get(&target.tag).cloned())
+                                .and_then(|store| {
+                                    store.read(cx).nodes.get(&target.node_tag).cloned()
+                                })
                                 .is_some_and(|node| node.read(cx).shares_pointer_with_native(cx))
                         });
                     if (hit_target.is_some() || active_target.is_some())

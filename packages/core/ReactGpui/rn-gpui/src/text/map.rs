@@ -140,6 +140,27 @@ impl TextMap {
             .map_or(row.range.start, |(index, _)| index)
     }
 
+    /// The character painted at a point, none beside or below the text.
+    pub(crate) fn character_at(&self, x: f32, y: f32) -> Option<usize> {
+        let row = self
+            .rows
+            .iter()
+            .find(|row| (row.top..row.top + row.height).contains(&y))?;
+        let x = x - row.left;
+        if !(0.0..row.width).contains(&x) {
+            return None;
+        }
+        self.shaped.lines[row.line]
+            .unwrapped_layout
+            .runs
+            .iter()
+            .flat_map(|run| &run.glyphs)
+            .filter(|glyph| f32::from(glyph.position.x) <= x + row.from_x)
+            .map(|glyph| row.line_start + glyph.index)
+            .filter(|index| row.range.contains(index))
+            .last()
+    }
+
     /// The offset closest to a point.
     pub(crate) fn index_at(&self, x: f32, y: f32) -> usize {
         let row = self

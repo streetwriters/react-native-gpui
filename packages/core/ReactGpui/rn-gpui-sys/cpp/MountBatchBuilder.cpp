@@ -561,10 +561,18 @@ static ParagraphFlat flattenParagraph(const ShadowView& shadowView) {
   const auto paragraphProps =
       std::dynamic_pointer_cast<const BaseParagraphProps>(shadowView.props);
   const auto& data = state->getData();
-  return flattenParagraphText(
+  auto out = flattenParagraphText(
       data.attributedString,
       data.paragraphAttributes,
       paragraphProps && paragraphProps->isSelectable);
+  size_t index = 0;
+  for (const auto& fragment : data.attributedString.getFragments()) {
+    if (fragment.parentShadowView.tag != shadowView.tag) {
+      out.fragments[index].nested_tag = fragment.parentShadowView.tag;
+    }
+    ++index;
+  }
+  return out;
 }
 
 ParagraphFlat flattenInputText(const AttributedString& attributedString) {

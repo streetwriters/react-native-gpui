@@ -204,11 +204,17 @@ class GpuiMountingManager : public IMountingManager {
   std::function<std::optional<facebook::react::Size>(SurfaceId)> contentSize_;
   std::shared_ptr<GpuiImageLoader> imageLoader_ =
       std::make_shared<GpuiImageLoader>();
+  // Both with `emittersMutex_` held.
+  void registerNestedText(const facebook::react::ShadowView& paragraph);
+  void forgetNestedText(Tag paragraph);
+
   Routes routes_;
   std::mutex emittersMutex_;
   std::unordered_map<Tag, ShadowView> animatedViews_;
   std::unordered_map<Tag, SharedEventEmitter>
       emitters_; // written on JS thread, read on main
+  // The nested `Text`s of each paragraph, whose emitters are in `emitters_`.
+  std::unordered_map<Tag, std::vector<Tag>> nestedText_;
   std::unordered_map<Tag, std::shared_ptr<const ConcreteState<ScrollViewState>>>
       scrollStates_;
   std::unordered_map<

@@ -462,6 +462,20 @@ const MONOSPACE_FAMILY: &str = "Consolas";
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 const MONOSPACE_FAMILY: &str = "DejaVu Sans Mono";
 
+/// The nested `Text` the character at `index` belongs to.
+pub(crate) fn nested_tag_at(paragraph: &ParagraphFlat, index: usize) -> Option<i32> {
+    let mut end = 0;
+    paragraph
+        .fragments
+        .iter()
+        .find(|fragment| {
+            end += fragment_text(fragment).len();
+            index < end
+        })
+        .map(|fragment| fragment.nested_tag)
+        .filter(|tag| *tag != 0)
+}
+
 mod map;
 pub(crate) use map::{TextMap, TextRect};
 

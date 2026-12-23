@@ -147,6 +147,8 @@ pub mod ffi {
         pub text_transform: u8, // 0 none, 1 uppercase, 2 lowercase, 3 capitalize
         pub font_variant: u32,  // RN's FontVariant bitmask
         pub background_color: u32, // ARGB, 0 = none
+        /// The nested `Text` this came from, 0 for the paragraph's own text.
+        pub nested_tag: i32,
     }
 
     #[derive(Clone, Debug, Default)]

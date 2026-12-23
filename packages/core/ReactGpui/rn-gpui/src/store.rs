@@ -307,7 +307,7 @@ impl ViewStore {
         if self
             .active_touch_target
             .as_ref()
-            .is_some_and(|target| stale.contains(&target.tag))
+            .is_some_and(|target| stale.contains(&target.node_tag))
         {
             self.active_touch_target = None;
             crate::interaction::clear();

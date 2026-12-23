@@ -112,7 +112,10 @@ pub fn now_ms() -> f64 {
 /// GPUI, and reading it from the entity map panics.
 #[derive(Clone, Debug)]
 pub struct Target {
+    /// The React view the events go to.
     pub tag: i32,
+    /// The mounted node it is, or is in: a nested `Text` has no node.
+    pub node_tag: i32,
     pub origin: Point<Pixels>,
     /// How far the window's pointer positions run ahead of the surface's: the
     /// menu bar GPUI draws above it, when the surface's origin does not hold it.
@@ -176,6 +179,7 @@ mod transform_tests {
     fn pointer_location_is_reported_in_untransformed_target_coordinates() {
         let target = Target {
             tag: 7,
+            node_tag: 7,
             origin: point(px(30.0), px(40.0)),
             window_offset: 0.0,
             window_offset_x: 0.0,
@@ -200,6 +204,7 @@ mod transform_tests {
         let about = TransformationMatrix::about(50.0, 50.0, quarter);
         let target = Target {
             tag: 7,
+            node_tag: 7,
             origin: point(px(20.0), px(35.0)),
             window_offset: 0.0,
             window_offset_x: 0.0,
@@ -296,6 +301,20 @@ pub struct ContextMenuOwner {
     pub entity: Option<WeakEntity<RNNodeView>>,
 }
 
+/// [`target`] for a pointer at `position`, which goes to the nested `Text` under
+/// it when the target is a paragraph.
+pub fn target_at(cx: &App, hit_node: &RNNodeView, position: Point<Pixels>) -> Option<Target> {
+    let mut target = target(cx, hit_node)?;
+    if target.tag == hit_node.tag {
+        let local = target.local_position(target.page(position));
+        if let Some(nested) = hit_node.nested_text_at(f32::from(local.x), f32::from(local.y)) {
+            target.tag = nested;
+            target.chain.insert(0, nested);
+        }
+    }
+    Some(target)
+}
+
 pub fn target(cx: &App, hit_node: &RNNodeView) -> Option<Target> {
     let mut steps = vec![Step {
         tag: hit_node.tag,
@@ -364,6 +383,7 @@ pub fn target(cx: &App, hit_node: &RNNodeView) -> Option<Target> {
     let placed = hit_node.surface_is_placed();
     Some(Target {
         tag: steps[index].tag,
+        node_tag: steps[index].tag,
         origin,
         window_offset: if placed {
             0.0
@@ -857,8 +877,9 @@ pub fn outside_window_pointer() -> impl gpui::IntoElement {
                     // release the node's own listener waits for.
                     let native_press = active_touch_target(cx)
                         .and_then(|target| {
-                            store_from(cx)
-                                .and_then(|store| store.read(cx).nodes.get(&target.tag).cloned())
+                            store_from(cx).and_then(|store| {
+                                store.read(cx).nodes.get(&target.node_tag).cloned()
+                            })
                         })
                         .is_some_and(|node| node.read(cx).shares_pointer_with_native(cx));
                     if !outside_window(window, event.position) && !native_press {
@@ -1090,6 +1111,7 @@ pub fn leave_root(window: &mut Window, cx: &mut App) {
                 let node = node.read(cx);
                 Target {
                     tag: *tag,
+                    node_tag: *tag,
                     origin: node.absolute_origin(cx),
                     window_offset: 0.0,
                     window_offset_x: 0.0,

@@ -20,6 +20,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - The body of a `fetch` response is freed when JavaScript lets go of its `Blob`. Every response stayed in memory until the app quit.
 - `XMLHttpRequest.timeout` is in milliseconds. It was read as seconds.
 - An object a native module returns keeps the names of its properties when they are not ASCII.
+- A `Text` inside a `Text` gets its own `onPress` and pointer events, so a link in a paragraph can be pressed. The outer `Text` got them all.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 
