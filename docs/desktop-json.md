@@ -196,7 +196,7 @@ The `--hidden` launch argument has the same effect for a single launch, such as 
 
 ### `restoreState`
 
-Whether the window remembers its size and position between launches. Defaults to `true`.
+Whether the window remembers its size, its position and whether it was maximized between launches. Defaults to `true`. A window whose display is gone opens in the middle of the main one.
 
 | Type      |
 | --------- |

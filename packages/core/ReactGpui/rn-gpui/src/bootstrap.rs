@@ -382,36 +382,47 @@ fn window_state_path(app_id: &str) -> std::path::PathBuf {
     crate::desktop::app_dir::app_dir().join(format!("{safe_id}-window.json"))
 }
 
-fn load_window_bounds(path: &std::path::Path) -> Option<(f32, f32, f32, f32)> {
-    let value: serde_json::Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
-    let number = |key| value.get(key)?.as_f64().map(|value| value as f32);
-    let (x, y, width, height) = (
-        number("x")?,
-        number("y")?,
-        number("width")?,
-        number("height")?,
-    );
-    (x.is_finite()
-        && y.is_finite()
-        && width.is_finite()
-        && height.is_finite()
-        && width >= 320.0
-        && height >= 240.0)
-        .then_some((x, y, width, height))
+/// Where the main window was, as the last run left it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct SavedWindow {
+    x: f32,
+    y: f32,
+    /// The content size used in `WindowBounds`; GPUI adds the platform title-bar
+    /// inset to `window.bounds()` on restore.
+    width: f32,
+    height: f32,
+    maximized: bool,
 }
 
-fn save_window_bounds(
-    path: &std::path::Path,
-    bounds: Bounds<gpui::Pixels>,
-    viewport: gpui::Size<gpui::Pixels>,
-) {
+fn load_window_state(path: &std::path::Path) -> Option<SavedWindow> {
+    let value: serde_json::Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    let number = |key| value.get(key)?.as_f64().map(|value| value as f32);
+    let saved = SavedWindow {
+        x: number("x")?,
+        y: number("y")?,
+        width: number("width")?,
+        height: number("height")?,
+        maximized: value
+            .get("maximized")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
+    };
+    (saved.x.is_finite()
+        && saved.y.is_finite()
+        && saved.width.is_finite()
+        && saved.height.is_finite()
+        && saved.width >= 320.0
+        && saved.height >= 240.0)
+        .then_some(saved)
+}
+
+fn save_window_state(path: &std::path::Path, saved: SavedWindow) {
     let value = serde_json::json!({
-        "x": f32::from(bounds.origin.x),
-        "y": f32::from(bounds.origin.y),
-        // Persist the content size used in `WindowBounds`; GPUI adds the
-        // platform title-bar inset to `window.bounds()` on restore.
-        "width": f32::from(viewport.width),
-        "height": f32::from(viewport.height),
+        "x": saved.x,
+        "y": saved.y,
+        "width": saved.width,
+        "height": saved.height,
+        "maximized": saved.maximized,
     });
     let result = (|| -> std::io::Result<()> {
         let parent = path.parent().ok_or_else(|| {
@@ -426,10 +437,78 @@ fn save_window_bounds(
         std::fs::rename(temporary, path)
     })();
     if let Err(error) = result {
-        log::warn!(
-            "could not save window bounds to {}: {error}",
-            path.display()
-        );
+        log::warn!("could not save window state to {}: {error}", path.display());
+    }
+}
+
+/// Saves the window state once a move or resize has settled, and on quit.
+#[derive(Clone)]
+struct WindowStateSaver {
+    path: Rc<std::path::PathBuf>,
+    /// The latest state, and whether it is on disk.
+    latest: Rc<Cell<Option<(SavedWindow, bool)>>>,
+    scheduled: Rc<Cell<bool>>,
+}
+
+impl WindowStateSaver {
+    fn new(path: std::path::PathBuf, restored: Option<SavedWindow>) -> Self {
+        Self {
+            path: Rc::new(path),
+            latest: Rc::new(Cell::new(restored.map(|saved| (saved, true)))),
+            scheduled: Rc::default(),
+        }
+    }
+
+    fn note(&self, window: &gpui::Window, cx: &mut gpui::App) {
+        if window.is_fullscreen() {
+            return;
+        }
+        let maximized = window.is_maximized();
+        // A maximized window goes back to the bounds it had before.
+        let saved = match self.latest.get() {
+            Some((previous, _)) if maximized => SavedWindow {
+                maximized,
+                ..previous
+            },
+            _ => {
+                // On Windows only these come back to the same place.
+                let (origin, size) = if cfg!(target_os = "windows") {
+                    let bounds = window.window_bounds().get_bounds();
+                    (bounds.origin, bounds.size)
+                } else {
+                    (window.bounds().origin, window.viewport_size())
+                };
+                SavedWindow {
+                    x: f32::from(origin.x),
+                    y: f32::from(origin.y),
+                    width: f32::from(size.width),
+                    height: f32::from(size.height),
+                    maximized,
+                }
+            }
+        };
+        if self.latest.get().is_some_and(|(latest, _)| latest == saved) {
+            return;
+        }
+        self.latest.set(Some((saved, false)));
+        if self.scheduled.replace(true) {
+            return;
+        }
+        let saver = self.clone();
+        let settled = cx.background_executor().timer(Duration::from_millis(500));
+        cx.spawn(async move |_| {
+            settled.await;
+            saver.scheduled.set(false);
+            saver.save();
+        })
+        .detach();
+    }
+
+    fn save(&self) {
+        if let Some((latest, false)) = self.latest.get() {
+            self.latest.set(Some((latest, true)));
+            save_window_state(&self.path, latest);
+        }
     }
 }
 
@@ -1488,12 +1567,28 @@ pub fn run_with(mut config: DesktopAppConfig) {
         let root = cx.new(|_| root_view);
         let restored_bounds = config
             .restore_window_state
-            .then(|| load_window_bounds(&window_state_path))
+            .then(|| load_window_state(&window_state_path))
             .flatten();
+        let window_state = WindowStateSaver::new(window_state_path.clone(), restored_bounds);
+        // The display the window was on, unless it has been unplugged.
+        let restored_display = restored_bounds.and_then(|saved| {
+            let center = point(
+                px(saved.x + saved.width / 2.0),
+                px(saved.y + saved.height / 2.0),
+            );
+            cx.displays()
+                .into_iter()
+                .find(|display| display.bounds().contains(&center))
+        });
         startup_trace("window state loaded");
         let bounds = restored_bounds
-            .map(|(x, y, width, height)| {
-                Bounds::new(point(px(x), px(y)), size(px(width), px(height)))
+            .map(|saved| {
+                let size = size(px(saved.width), px(saved.height));
+                if restored_display.is_some() || cx.displays().is_empty() {
+                    Bounds::new(point(px(saved.x), px(saved.y)), size)
+                } else {
+                    Bounds::centered(None, size, cx)
+                }
             })
             .unwrap_or_else(|| {
                 let size = size(px(width), px(height));
@@ -1517,11 +1612,9 @@ pub fn run_with(mut config: DesktopAppConfig) {
             bounds
         };
         let (width, height) =
-            restored_bounds.map_or((width, height), |(_, _, width, height)| (width, height));
-        if let Some((x, y, restored_width, restored_height)) = restored_bounds {
-            log::info!(
-                "restoring window at ({x:.0},{y:.0} {restored_width:.0}x{restored_height:.0})"
-            );
+            restored_bounds.map_or((width, height), |saved| (saved.width, saved.height));
+        if let Some(saved) = restored_bounds {
+            log::info!("restoring window: {saved:?}");
         }
         // Start React Native before the window exists.
         //
@@ -1633,7 +1726,12 @@ pub fn run_with(mut config: DesktopAppConfig) {
 
         startup_trace("opening GPUI window");
         let mut window_options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_bounds: Some(if restored_bounds.is_some_and(|saved| saved.maximized) {
+                WindowBounds::Maximized(bounds)
+            } else {
+                WindowBounds::Windowed(bounds)
+            }),
+            display_id: restored_display.map(|display| display.id()),
             window_background: config.background.appearance(),
             ..Default::default()
         };
@@ -2349,10 +2447,17 @@ pub fn run_with(mut config: DesktopAppConfig) {
             .update(cx, |_root, window, cx| {
                 let store = cx.global::<StoreGlobal>().0.clone();
                 let frame_hook = frame_hook.clone();
-                let window_state_path = window_state_path.clone();
+                let window_state = window_state.clone();
+                let saver = window_state.clone();
+                gpui::App::on_app_quit(cx, move |_| {
+                    saver.save();
+                    async {}
+                })
+                .detach();
                 let last_surface_size = last_surface_size.clone();
                 crate::app_hooks::observer_context_joined(cx, |observers| {
                     observers.observe_window_bounds(window, move |_root, window, cx| {
+                        window_state.note(window, cx);
                         // GPUI calls bounds observers on every resize notification and layout, so
                         // nothing here may write to disk or log unless a value changed.
                         let size = window.viewport_size();
@@ -2383,7 +2488,6 @@ pub fn run_with(mut config: DesktopAppConfig) {
                             return;
                         }
                         last_surface_size.set((width, height, scale, origin.0, origin.1));
-                        save_window_bounds(&window_state_path, bounds, size);
                         if inset_changed {
                             crate::desktop::window_mirror::patch(
                                 crate::desktop::windows::MAIN_WINDOW_KEY,

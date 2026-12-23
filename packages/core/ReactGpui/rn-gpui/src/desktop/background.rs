@@ -102,10 +102,11 @@ pub(crate) fn display_scale(_id: u64) -> Option<f32> {
 /// into the platform's list of displays, `main`, `secondary`, or `retina`, the
 /// display with the highest scale factor when that is at least 2. A background
 /// run opens on the secondary display when there is one. A display that does
-/// not exist falls back to the main one, with a log line.
+/// not exist falls back to the main one, with a log line. Set but empty, the
+/// window opens where the app puts it.
 pub fn test_display(cx: &gpui::App) -> Option<std::rc::Rc<dyn gpui::PlatformDisplay>> {
     let requested = std::env::var("RN_GPUI_TEST_DISPLAY").ok();
-    if requested.is_none() && !enabled() {
+    if requested.as_deref() == Some("") || (requested.is_none() && !enabled()) {
         return None;
     }
     // The test platform has its one display, and AppKit is not asked.

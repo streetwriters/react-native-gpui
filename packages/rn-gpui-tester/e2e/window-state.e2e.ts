@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
@@ -160,4 +160,43 @@ test('a window that was minimised and then hidden shows again', async () => {
   );
   await app.waitForIdle();
   expect(app.logs.join('\n')).not.toMatch(/already borrowed/);
+});
+
+test('a maximized window comes back maximized, with its own size to return to', async () => {
+  const state = freshWindowState();
+  const saved = () => JSON.parse(readFileSync(state, 'utf8'));
+  const launch = () =>
+    launchApp({
+      bundle: path.resolve(
+        'packages/rn-gpui-tester/desktop/build/test-e2e.bundle',
+      ),
+      env: {
+        RN_GPUI_MODULE: 'RNGPUITester--window-state',
+        RN_GPUI_WINDOW_STATE: state,
+        // Keeps the window where it was left, not on the test display.
+        RN_GPUI_TEST_DISPLAY: '',
+        RN_GPUI_DEV_PORT: '1',
+        RN_GPUI_TEST_FAKE_NATIVE_UI: '1',
+      },
+      disableAnimations: false,
+      offscreen: false,
+    });
+  await app.close();
+  app = await launch();
+  await app.setWindowSize(700, 420);
+  await poll(async () => existsSync(state) && saved().width === 700);
+  const before = saved();
+  await run('maximize');
+  await poll(async () => saved().maximized === true, 10000);
+  expect(saved()).toEqual({ ...before, maximized: true });
+
+  await app.close();
+  app = await launch();
+  await poll(
+    async () => (await app.windowState(1)).isMaximized === true,
+    10000,
+  );
+  await run('unmaximize');
+  await poll(async () => saved().maximized === false, 10000);
+  expect(saved()).toEqual(before);
 });
