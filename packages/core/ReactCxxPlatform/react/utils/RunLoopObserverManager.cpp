@@ -20,11 +20,20 @@ class EventBeatImpl : public EventBeat, public RunLoopObserver::Delegate {
   EventBeatImpl(
       std::shared_ptr<OwnerBox> ownerBox,
       std::shared_ptr<const RunLoopObserver> uiRunLoopObserver,
-      RuntimeScheduler& runtimeScheduler)
+      RuntimeScheduler& runtimeScheduler,
+      std::function<void()> wake)
       : EventBeat(std::move(ownerBox), runtimeScheduler),
-        uiRunLoopObserver_(std::move(uiRunLoopObserver)) {
+        uiRunLoopObserver_(std::move(uiRunLoopObserver)),
+        wake_(std::move(wake)) {
     uiRunLoopObserver_->setDelegate(this);
     uiRunLoopObserver_->enable();
+  }
+
+  void request() const override {
+    EventBeat::request();
+    if (wake_) {
+      wake_();
+    }
   }
 
 #pragma mark - RunLoopObserver::Delegate
@@ -38,6 +47,7 @@ class EventBeatImpl : public EventBeat, public RunLoopObserver::Delegate {
 
  private:
   std::shared_ptr<const RunLoopObserver> uiRunLoopObserver_;
+  const std::function<void()> wake_;
 };
 
 std::unique_ptr<EventBeat> RunLoopObserverManager::createEventBeat(
@@ -47,7 +57,7 @@ std::unique_ptr<EventBeat> RunLoopObserverManager::createEventBeat(
       RunLoopObserver::Activity::BeforeWaiting, ownerBox->owner);
   observer_ = observer;
   return std::make_unique<EventBeatImpl>(
-      std::move(ownerBox), std::move(observer), runtimeScheduler);
+      std::move(ownerBox), std::move(observer), runtimeScheduler, wake_);
 }
 
 void RunLoopObserverManager::onRender() const noexcept {

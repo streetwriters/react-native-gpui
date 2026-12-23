@@ -11,6 +11,7 @@
 
 #include <react/renderer/core/EventBeat.h>
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
+#include <functional>
 #include <memory>
 
 namespace facebook::react {
@@ -25,7 +26,17 @@ class RunLoopObserverManager : std::enable_shared_from_this<RunLoopObserverManag
 
   void induce() const noexcept;
 
+  /**
+   * Called on any thread when an event waits for the next `onRender`, so the
+   * host can make one happen. Set before the instance starts.
+   */
+  void setWake(std::function<void()> wake)
+  {
+    wake_ = std::move(wake);
+  }
+
  private:
+  std::function<void()> wake_;
   std::weak_ptr<const PlatformRunLoopObserver> observer_;
 };
 

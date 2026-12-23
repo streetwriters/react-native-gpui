@@ -585,6 +585,19 @@ GpuiHost::GpuiHost(
 #endif
 
   runLoopObserverManager_ = std::make_shared<RunLoopObserverManager>();
+  // An event from another thread, such as the layouts of a commit, can arrive
+  // after the frame that would have delivered it. Events from the main thread
+  // are followed by `on_render`.
+  runLoopObserverManager_->setWake(
+      [this, waking = std::make_shared<std::atomic<bool>>(false)] {
+        if (rn_gpui_is_main_thread() || waking->exchange(true)) {
+          return;
+        }
+        rngpui::dispatchMain([this, waking] {
+          waking->store(false);
+          on_render();
+        });
+      });
 
   config.animatedNodesManagerProviderFactory = [this] {
     return std::make_shared<NativeAnimatedNodesManagerProvider>(
