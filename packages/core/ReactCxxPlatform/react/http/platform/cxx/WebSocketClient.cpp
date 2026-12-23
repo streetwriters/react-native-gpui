@@ -16,6 +16,7 @@
 #include <boost/beast/websocket.hpp>
 #include <folly/Uri.h>
 #include <folly/system/ThreadName.h>
+#include <glog/logging.h>
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
 #include <react/debug/react_native_assert.h>

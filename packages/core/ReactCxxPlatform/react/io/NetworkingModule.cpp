@@ -6,6 +6,7 @@
  */
 
 #include "NetworkingModule.h"
+#include <glog/logging.h>
 #include <GpuiHttpClient.h>
 #include <algorithm>
 #include <memory>
