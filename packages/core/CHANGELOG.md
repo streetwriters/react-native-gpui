@@ -26,6 +26,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - `focus()`, `blur()` and `clear()` work on a `TextInput` in a second window, and animations in the other windows go on after the main window closes.
 - Quitting no longer runs C++ destructors while the JavaScript and network threads still use the objects, which could end in a crash report.
 - `App.relaunch()` works in a single-instance app: the new copy waits for the old one to end, where it handed over its arguments and quit as well.
+- Apps no longer compile an AV1 encoder and other image formats nothing asks for. PNG, JPEG, WebP, GIF, BMP, TIFF and ICO images are read as before.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 
