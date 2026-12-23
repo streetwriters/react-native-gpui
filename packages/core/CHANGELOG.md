@@ -24,6 +24,8 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - HTTPS and secure WebSocket connections trust the system's certificates on Windows, including those a company installs, and on Linux read them from the place the distribution keeps them (or `SSL_CERT_FILE`).
 - Tasks queued for the same time run in the order they were added, and changing the computer's clock no longer holds back or rushes timers.
 - `focus()`, `blur()` and `clear()` work on a `TextInput` in a second window, and animations in the other windows go on after the main window closes.
+- Quitting no longer runs C++ destructors while the JavaScript and network threads still use the objects, which could end in a crash report.
+- `App.relaunch()` works in a single-instance app: the new copy waits for the old one to end, where it handed over its arguments and quit as well.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

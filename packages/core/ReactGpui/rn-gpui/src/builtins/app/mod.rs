@@ -54,7 +54,7 @@ impl NativeGpuiAppSpec for AppModule {
     }
 
     async fn exit(&self, code: f64) -> Result<(), ModuleError> {
-        std::process::exit(code as i32)
+        crate::bootstrap::exit_now(code as i32)
     }
 
     async fn relaunch(&self) -> Result<(), ModuleError> {
@@ -62,6 +62,10 @@ impl NativeGpuiAppSpec for AppModule {
             .map_err(|error| ModuleError::new(format!("the executable is unknown: {error}")))?;
         std::process::Command::new(executable)
             .args(std::env::args().skip(1))
+            .env(
+                crate::desktop::deep_link::RELAUNCHED_FROM,
+                std::process::id().to_string(),
+            )
             .spawn()
             .map_err(|error| ModuleError::new(format!("the app could not be started: {error}")))?;
         on_main(|cx| cx.quit()).await

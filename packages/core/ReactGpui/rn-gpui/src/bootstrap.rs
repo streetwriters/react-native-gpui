@@ -28,6 +28,12 @@ fn smoke_enabled() -> bool {
 fn smoke_exit(code: i32, message: String) -> ! {
     use std::io::Write;
     println!("{message}");
+    exit_now(code)
+}
+
+/// Ends the process without running C++ destructors.
+pub(crate) fn exit_now(code: i32) -> ! {
+    use std::io::Write;
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
     // `_exit`, not `std::process::exit`: `exit` runs C++ static destructors
@@ -1124,6 +1130,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
     if let Some(url) = crate::desktop::deep_link::url_in_args(&launch_args, &config.url_schemes) {
         crate::desktop::deep_link::handle_url(url);
     }
+    crate::desktop::deep_link::wait_for_previous();
     if config.single_instance {
         let schemes = config.url_schemes.clone();
         let instance = crate::desktop::deep_link::acquire(
@@ -1151,7 +1158,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
             },
         );
         if matches!(instance, crate::desktop::deep_link::Instance::Forwarded) {
-            std::process::exit(0);
+            exit_now(0);
         }
     }
     let module = config.module.clone();
@@ -2806,6 +2813,9 @@ pub fn run_with(mut config: DesktopAppConfig) {
         #[cfg(not(feature = "test-driver"))]
         None => unreachable!("headless runs need the test-driver feature"),
     }
+    // The app has quit and its windows are gone, but its JavaScript and network
+    // threads are not.
+    exit_now(0)
 }
 
 /// The real platform's application: AppKit, X11/Wayland or Win32.

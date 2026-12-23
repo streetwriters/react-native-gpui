@@ -65,6 +65,52 @@ pub fn initial_url() -> Option<String> {
     INITIAL.lock().expect("deep link state poisoned").clone()
 }
 
+/// Names the process a relaunched copy takes over from.
+pub const RELAUNCHED_FROM: &str = "RN_GPUI_RELAUNCHED_FROM";
+
+/// Waits for the copy that started this one with `App.relaunch()` to end, or
+/// this one would hand it its arguments and quit as well.
+pub fn wait_for_previous() {
+    let previous = std::env::var(RELAUNCHED_FROM)
+        .ok()
+        .and_then(|pid| pid.parse::<u32>().ok());
+    let Some(pid) = previous else {
+        return;
+    };
+    // SAFETY: called before the app starts any thread.
+    unsafe { std::env::remove_var(RELAUNCHED_FROM) };
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
+        };
+        // SAFETY: the handle is checked, used and closed here.
+        unsafe {
+            let process = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            if !process.is_null() {
+                WaitForSingleObject(process, 10_000);
+                CloseHandle(process);
+            }
+        }
+    }
+    #[cfg(unix)]
+    {
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        // The previous copy started this one, which is its child until it ends.
+        while std::os::unix::process::parent_id() == pid && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+/// FNV-1a: the same in every version of the app, unlike the standard hasher.
+fn stable_hash(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
 /// Whether this process is the one running the app.
 pub enum Instance {
     Primary,
@@ -78,9 +124,6 @@ pub enum Instance {
 /// A socket path is limited to about a hundred bytes, so the name is a hash.
 #[cfg(unix)]
 fn socket_path(dir: &Path, app_id: &str) -> std::path::PathBuf {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    app_id.hash(&mut hasher);
     let runtime = ["XDG_RUNTIME_DIR", "TMPDIR"]
         .iter()
         .filter_map(|name| std::env::var_os(name))
@@ -88,7 +131,7 @@ fn socket_path(dir: &Path, app_id: &str) -> std::path::PathBuf {
         .find(|path| path.is_dir());
     runtime.unwrap_or_else(|| dir.to_path_buf()).join(format!(
         "rngpui-{:012x}.sock",
-        hasher.finish() & 0xffff_ffff_ffff
+        stable_hash(app_id) & 0xffff_ffff_ffff
     ))
 }
 
@@ -96,9 +139,6 @@ fn socket_path(dir: &Path, app_id: &str) -> std::path::PathBuf {
 /// is part of the name and two users can each run the app.
 #[cfg(windows)]
 fn pipe_name(app_id: &str) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    app_id.hash(&mut hasher);
     let user: String = std::env::var("USERNAME")
         .unwrap_or_default()
         .chars()
@@ -106,7 +146,7 @@ fn pipe_name(app_id: &str) -> String {
         .collect();
     format!(
         r"\\.\pipe\rngpui-{user}-{:012x}",
-        hasher.finish() & 0xffff_ffff_ffff
+        stable_hash(app_id) & 0xffff_ffff_ffff
     )
 }
 
