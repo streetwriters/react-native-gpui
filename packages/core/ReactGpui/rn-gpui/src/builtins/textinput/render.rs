@@ -178,9 +178,6 @@ pub(crate) fn caret_canvas(
     input: Entity<RNNodeView>,
     scale: (f32, f32),
 ) -> Stateful<Div> {
-    if node.input().caret_hidden || !node.input().editable {
-        return element;
-    }
     let (scale_x, scale_y) = scale;
     let focus = node.focus_handle.clone();
     let caret_text = node.input().shown_text().into_owned();
@@ -199,7 +196,8 @@ pub(crate) fn caret_canvas(
     let input_multiline = node.input().multiline;
     let input_scroll_x = node.input().scroll_x * scale_x;
     let input_scroll_y = node.input().scroll_y * scale_y;
-    let caret_visible = node.input().caret_visible;
+    let caret_visible =
+        node.input().caret_visible && !node.input().caret_hidden && node.input().editable;
     let single_line_paragraph = caret_paragraph.clone();
     let multiline_input = node.input().multiline;
     let fallback_line = crate::builtins::textinput::input::input_line_height(node) * scale_y;
