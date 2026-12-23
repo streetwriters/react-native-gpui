@@ -4,6 +4,7 @@ use gpui::{
     Bounds, Context, EntityInputHandler, Pixels, Point, TextInputConfiguration, UTF16Selection,
     Window,
 };
+use std::borrow::Cow;
 use std::ops::Range;
 
 pub(crate) fn handle_key(
@@ -163,7 +164,7 @@ const MENU_SELECT_ALL: &str = "selectAll";
 
 fn text_menu_model(this: &RNNodeView, can_paste: bool) -> crate::desktop::menu_model::MenuModel {
     use crate::desktop::menu_model::{MenuItemDef, MenuModel, MenuNode};
-    let has_selection = !selected_range(this).is_empty();
+    let copyable = !selected_range(this).is_empty() && !this.input().secure_text;
     let editable = this.input().editable;
     let item = |id: &str, label: &str, enabled: bool| {
         MenuNode::Item(MenuItemDef {
@@ -178,9 +179,9 @@ fn text_menu_model(this: &RNNodeView, can_paste: bool) -> crate::desktop::menu_m
     };
     let mut items = Vec::new();
     if editable {
-        items.push(item(MENU_CUT, "Cut", has_selection));
+        items.push(item(MENU_CUT, "Cut", copyable));
     }
-    items.push(item(MENU_COPY, "Copy", has_selection));
+    items.push(item(MENU_COPY, "Copy", copyable));
     if editable {
         items.push(item(MENU_PASTE, "Paste", can_paste));
     }
@@ -298,7 +299,7 @@ pub(crate) fn select_all(this: &mut RNNodeView, window: &mut Window, cx: &mut Co
 }
 
 pub(crate) fn copy_selection(this: &RNNodeView, cx: &mut gpui::App) -> bool {
-    if this.component != "TextInput" {
+    if this.component != "TextInput" || this.input().secure_text {
         return false;
     }
     let range = selected_range(this);
@@ -423,7 +424,7 @@ fn utf16_range(text: &str, range: Range<usize>) -> Range<usize> {
     utf16_at_byte(text, range.start)..utf16_at_byte(text, range.end)
 }
 
-fn selected_range(this: &RNNodeView) -> Range<usize> {
+pub(crate) fn selected_range(this: &RNNodeView) -> Range<usize> {
     let input = this.input();
     reconcile_selection(&input.text, input.selection.clone(), None, false)
 }
@@ -628,7 +629,8 @@ fn emit_content_size(this: &mut RNNodeView, window: &mut Window, cx: &mut Contex
         (this.frame.w - this.view.content_insets.left - this.view.content_insets.right).max(0.0)
     } else {
         this.paragraph.as_ref().map_or(0.0, |paragraph| {
-            let line = this.input().text.split('\n').next().unwrap_or_default();
+            let shown = this.input().shown_text();
+            let line = shown.split('\n').next().unwrap_or_default();
             crate::text::input_caret_x(window.text_system(), paragraph, line, line.len())
         })
     };
@@ -707,8 +709,8 @@ pub(crate) fn keep_caret_visible(this: &mut RNNodeView, window: &mut Window) {
     let line_start = this.input().text[..end]
         .rfind('\n')
         .map_or(0, |index| index + 1);
-    let line = &this.input().text[line_start..end];
-    let caret_x = crate::text::input_caret_x(window.text_system(), paragraph, line, line.len());
+    let line = this.input().shown(&this.input().text[line_start..end]);
+    let caret_x = crate::text::input_caret_x(window.text_system(), paragraph, &line, line.len());
     let viewport =
         (this.frame.w - this.view.content_insets.left - this.view.content_insets.right).max(0.0);
     this.input_mut().scroll_x = input_scroll_offset(this.input().scroll_x, caret_x, viewport);
@@ -749,7 +751,12 @@ impl EntityInputHandler for RNNodeView {
     ) -> Option<String> {
         let range = byte_range(&self.input().text, range_utf16);
         *actual_range = Some(utf16_range(&self.input().text, range.clone()));
-        Some(self.input().text[range].to_owned())
+        let text = &self.input().text[range];
+        if self.input().secure_text {
+            // One bullet per UTF-16 unit, so the offsets still match the text's.
+            return Some(BULLET.to_string().repeat(text.encode_utf16().count()));
+        }
+        Some(text.to_owned())
     }
 
     fn selected_text_range(
@@ -919,7 +926,14 @@ impl EntityInputHandler for RNNodeView {
             .paragraph
             .as_ref()
             .map(|paragraph| {
-                crate::text::input_index_for_x(window.text_system(), paragraph, line_text, local_x)
+                let shown = self.input().shown(line_text);
+                let index = crate::text::input_index_for_x(
+                    window.text_system(),
+                    paragraph,
+                    &shown,
+                    local_x,
+                );
+                self.input().offset_in_text(line_text, index)
             })
             .unwrap_or(line_text.len());
         Some(utf16_at_byte(&self.input().text, byte_start + byte_in_line))
@@ -1189,6 +1203,40 @@ impl TextInputState {
         text_replaced: false,
     };
 
+    /// `text`, a part of the input's text, as it is drawn: a secure input shows
+    /// a bullet for each character and keeps the line breaks.
+    pub(crate) fn shown<'a>(&self, text: &'a str) -> Cow<'a, str> {
+        if self.secure_text {
+            Cow::Owned(text.chars().map(secure_char).collect())
+        } else {
+            Cow::Borrowed(text)
+        }
+    }
+
+    pub(crate) fn shown_text(&self) -> Cow<'_, str> {
+        self.shown(&self.text)
+    }
+
+    /// The byte offset in `shown_text` of a byte offset in the text.
+    pub(crate) fn shown_offset(&self, offset: usize) -> usize {
+        self.shown(&self.text[..offset]).len()
+    }
+
+    /// The byte offset in `text` of a byte offset in `shown(text)`.
+    fn offset_in_text(&self, text: &str, shown_offset: usize) -> usize {
+        if !self.secure_text {
+            return shown_offset;
+        }
+        let mut shown = 0;
+        for (byte, ch) in text.char_indices() {
+            if shown >= shown_offset {
+                return byte;
+            }
+            shown += secure_char(ch).len_utf8();
+        }
+        text.len()
+    }
+
     fn replace_text(&mut self, text: String) {
         self.selection = selection_after_replace(&self.text, &text, &self.selection);
         self.selection_anchor = None;
@@ -1203,6 +1251,16 @@ impl TextInputState {
         if let Some(text) = self.held_text.take() {
             self.replace_text(text);
         }
+    }
+}
+
+const BULLET: char = '\u{2022}';
+
+fn secure_char(ch: char) -> char {
+    if ch == '\n' {
+        ch
+    } else {
+        BULLET
     }
 }
 
@@ -1276,6 +1334,7 @@ pub(crate) fn apply_update(this: &mut RNNodeView, op: &rn_gpui_sys::ffi::MountOp
     this.input_mut().selection_color = next.selection_color;
     this.input_mut().multiline = next.multiline;
     this.input_mut().editable = next.editable;
+    this.input_mut().secure_text = next.secure;
     this.input_mut().placeholder_color = placeholder_color(next.placeholder_color);
     this.input_mut().caret_hidden = next.caret_hidden;
     this.input_mut().select_on_focus = next.select_on_focus;

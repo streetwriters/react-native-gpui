@@ -7,6 +7,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - A controlled `TextInput` shows the value JavaScript answers an edit with (upper case, a formatted number, a cleared message) instead of keeping what was typed: the edit count React Native uses to match an answer to its edit was not sent back. The caret keeps its distance from the end of the text, the text scrolls and measures itself again, and a value that arrives during a text composition waits until the composition ends.
 - Setting a `TextInput` to a text with wider characters while its caret was inside the old one no longer ends the app with `byte index is not a char boundary`.
 - A text composition ends when its input loses the focus, instead of going on in the next one.
+- A `TextInput` with `secureTextEntry` draws a bullet for each character. It drew the text itself. Copy and Cut do nothing in one and are disabled in its menu, an input method is given the bullets, and a change of `secureTextEntry` shows at once.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

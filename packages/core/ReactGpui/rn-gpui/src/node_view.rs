@@ -3179,9 +3179,9 @@ impl RNNodeView {
         };
         let show_placeholder = input.text.is_empty();
         let visible = if show_placeholder {
-            &input.placeholder
+            input.placeholder.clone()
         } else {
-            &input.text
+            input.shown_text().into_owned()
         };
         let Some(paragraph) = self.paragraph.as_mut() else {
             return;
@@ -3193,7 +3193,7 @@ impl RNNodeView {
             paragraph
                 .fragments
                 .push(rn_gpui_sys::ffi::TextFragmentFlat {
-                    text: visible.clone(),
+                    text: visible,
                     font_family: String::new(),
                     font_size: 14.0,
                     font_weight: 400,
@@ -3212,7 +3212,7 @@ impl RNNodeView {
                     background_color: 0,
                 });
         } else {
-            paragraph.fragments[0].text.clone_from(visible);
+            paragraph.fragments[0].text = visible;
             if show_placeholder && !input.placeholder_mode {
                 input.text_color = paragraph.fragments[0].color;
             }
@@ -4668,7 +4668,8 @@ impl Render for RNNodeView {
                             .paragraph
                             .as_ref()
                             .map(|paragraph| {
-                                let line = this.input().text.split('\n').next().unwrap_or_default();
+                                let shown = this.input().shown_text();
+                                let line = shown.split('\n').next().unwrap_or_default();
                                 crate::text::input_caret_x(
                                     window.text_system(),
                                     paragraph,

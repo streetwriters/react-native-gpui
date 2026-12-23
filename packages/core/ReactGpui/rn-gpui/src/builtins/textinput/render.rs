@@ -3,6 +3,7 @@
 use gpui::{div, prelude::*, px, Div, Entity, ParentElement, Stateful, Window};
 use rn_gpui_sys::ffi::{ParagraphFlat, RectF};
 
+use crate::builtins::textinput::input::selected_range;
 use crate::node_view::RNNodeView;
 
 /// How far a single-line input's text sits below the top of its content box:
@@ -45,7 +46,8 @@ pub(crate) fn paragraph_content(
         let mut paragraph = paragraph.clone();
         paragraph.max_lines = 0;
         paragraph.ellipsize = 0;
-        let line = node.input().text.split('\n').next().unwrap_or_default();
+        let shown = node.input().shown_text();
+        let line = shown.split('\n').next().unwrap_or_default();
         let natural_width =
             crate::text::input_caret_x(window.text_system(), &paragraph, line, line.len());
         let text_width = viewport_width.max(natural_width + 2.0);
@@ -181,14 +183,16 @@ pub(crate) fn caret_canvas(
     }
     let (scale_x, scale_y) = scale;
     let focus = node.focus_handle.clone();
-    let caret_text = node.input().text.clone();
-    let caret_offset = node.input().selection.end.min(node.input().text.len());
+    let caret_text = node.input().shown_text().into_owned();
+    let selection = selected_range(node);
+    let input_selection =
+        node.input().shown_offset(selection.start)..node.input().shown_offset(selection.end);
+    let caret_offset = input_selection.end;
     let mut caret_paragraph = node.paragraph.clone().unwrap_or_default();
     for fragment in &mut caret_paragraph.fragments {
         fragment.font_size *= scale_y;
         fragment.letter_spacing *= scale_x;
     }
-    let input_selection = node.input().selection.clone();
     let content_insets = node.view.content_insets;
     let input_text_color = node.input().text_color;
     let input_selection_color = node.input().selection_color;
