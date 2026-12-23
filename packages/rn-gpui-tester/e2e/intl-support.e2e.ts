@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import {
@@ -28,6 +30,62 @@ beforeAll(async () => {
 });
 
 afterAll(() => app?.close());
+
+test('the app starts from a folder with a non-ASCII name', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'Jürgen 李 '));
+  const bundle = path.join(folder, 'test-e2e.bundle');
+  fs.copyFileSync(
+    path.resolve('packages/rn-gpui-tester/desktop/build/test-e2e.bundle'),
+    bundle,
+  );
+  let started: DesktopApp | undefined;
+  try {
+    started = await launchApp({
+      bundle,
+      env: {
+        RN_GPUI_MODULE: 'RNGPUITester--intl-support',
+        RN_GPUI_DEV_PORT: '1',
+        RN_GPUI_TEST_FAKE_NATIVE_UI: '1',
+      },
+      disableAnimations: true,
+      offscreen: true,
+    });
+    await desktopExpect(
+      started.getByTestId('tester-screen-intl-support'),
+    ).toBeVisible();
+  } finally {
+    await started?.close();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('the app starts from a folder with a non-ASCII name', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'Jürgen 李 '));
+  const bundle = path.join(folder, 'test-e2e.bundle');
+  fs.copyFileSync(
+    path.resolve('packages/rn-gpui-tester/desktop/build/test-e2e.bundle'),
+    bundle,
+  );
+  let started: DesktopApp | undefined;
+  try {
+    started = await launchApp({
+      bundle,
+      env: {
+        RN_GPUI_MODULE: 'RNGPUITester--intl-support',
+        RN_GPUI_DEV_PORT: '1',
+        RN_GPUI_TEST_FAKE_NATIVE_UI: '1',
+      },
+      disableAnimations: true,
+      offscreen: true,
+    });
+    await desktopExpect(
+      started.getByTestId('tester-screen-intl-support'),
+    ).toBeVisible();
+  } finally {
+    await started?.close();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
 
 test('Intl has what the pinned Hermes provides and formats with the system ICU', async () => {
   const report = (await app.getByTestId('intl-report').textContent()).split(

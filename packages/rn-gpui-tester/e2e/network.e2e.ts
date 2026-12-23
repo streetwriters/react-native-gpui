@@ -58,6 +58,21 @@ beforeAll(async () => {
   });
   target = http.createServer((request, response) => {
     direct.push(`${request.method} ${request.url}`);
+    if (request.url === '/never') return;
+    if (request.url === '/large') {
+      response.end(Buffer.alloc(4 << 20, 'x'));
+      return;
+    }
+    if (request.url === '/binary') {
+      const chunks: Buffer[] = [];
+      request.on('data', chunk => chunks.push(chunk));
+      request.on('end', () => {
+        const body = Buffer.concat(chunks);
+        const same = body.every((byte, index) => byte === (index * 31) % 251);
+        response.end(`${body.length} ${same ? 'intact' : 'damaged'}`);
+      });
+      return;
+    }
     response.end('from-target');
   });
   await Promise.all([
@@ -88,6 +103,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   proxy?.close();
+  target?.closeAllConnections();
   target?.close();
   dns?.close();
   secondDns?.close();
@@ -127,6 +143,18 @@ test('direct sends the request straight to its server', async () => {
   expect(await run('direct')).toBe('200 from-target');
   expect(direct).toContain('GET /hello');
   expect(proxied.length).toBe(before);
+});
+
+test('an ArrayBuffer body arrives as it was sent', async () => {
+  expect(await run('binary')).toBe(`${1 << 20} intact`);
+});
+
+test('XMLHttpRequest.timeout is in milliseconds', async () => {
+  expect(await run('timeout')).toBe('timed out');
+});
+
+test('a response body is freed with its Blob, and not before', async () => {
+  expect(await run('blobs')).toBe(`released, held ${4 << 20}`);
 });
 
 test('invalid proxy rules and non-https DNS servers are rejected', async () => {

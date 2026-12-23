@@ -6,8 +6,10 @@
  */
 
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, TurboModuleRegistry, View } from 'react-native';
 import { Network } from '@react-native-gpui/core/desktop';
+
+type BlobWithData = Blob & { data: { blobId: string } };
 
 const PROXY = 'http://127.0.0.1:38517';
 
@@ -96,6 +98,50 @@ const SCENARIOS: Record<string, (host?: string) => Promise<string>> = {
     );
     return answers.map(answer => (answer === 'DIRECT' ? 'D' : 'P')).join('');
   },
+  binary: async () => {
+    await Network.setProxy('direct');
+    const bytes = new Uint8Array(1 << 20).map((_, index) => (index * 31) % 251);
+    const response = await fetch('http://127.0.0.1:38518/binary', {
+      method: 'POST',
+      body: bytes.buffer,
+    });
+    return response.text();
+  },
+  timeout: async () => {
+    await Network.setProxy('direct');
+    return new Promise(resolve => {
+      const request = new XMLHttpRequest();
+      request.open('GET', 'http://127.0.0.1:38518/never');
+      request.timeout = 300;
+      request.ontimeout = () => resolve('timed out');
+      request.onload = () => resolve('loaded');
+      request.onerror = () => resolve('failed');
+      request.send();
+    });
+  },
+  blobs: async () => {
+    await Network.setProxy('direct');
+    const load = async () =>
+      (await fetch('http://127.0.0.1:38518/large')).blob();
+    const kept = await load();
+    // Only the id stays, so nothing holds the first blob.
+    const id = (await load().then(blob => (blob as BlobWithData).data)).blobId;
+    const reader = TurboModuleRegistry.getEnforcing('FileReaderModule') as {
+      readAsText(data: object, encoding: string): Promise<string>;
+    };
+    const available = (blobId: string) =>
+      reader.readAsText({ blobId, offset: 0, size: 1 }, 'utf-8').then(
+        () => true,
+        () => false,
+      );
+    let released = false;
+    for (let round = 0; round < 60 && !released; round += 1) {
+      await load();
+      released = !(await available(id));
+    }
+    const held = await available((kept as BlobWithData).data.blobId);
+    return `${released ? 'released' : 'leaked'}, ${held ? 'held' : 'lost'} ${kept.size}`;
+  },
   invalid: () =>
     Network.setProxy('gopher=host:1').then(
       () => 'accepted',
@@ -106,7 +152,9 @@ const SCENARIOS: Record<string, (host?: string) => Promise<string>> = {
 export default function NetworkFixture({ host }: { host?: string }) {
   const [results, setResults] = useState<Record<string, string>>({});
   return (
-    <View style={{ padding: 16, gap: 8 }}>
+    <View
+      style={{ padding: 16, gap: 8, flexDirection: 'row', flexWrap: 'wrap' }}
+    >
       {Object.keys(SCENARIOS).map(name => (
         <View key={name}>
           <Text

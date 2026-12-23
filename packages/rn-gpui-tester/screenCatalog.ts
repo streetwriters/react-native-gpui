@@ -354,6 +354,12 @@ export const screens = [
     fixture: 'TextInputLineHeightFixture',
   },
   {
+    id: 'text-editing',
+    title: 'Text editing',
+    group: 'Input',
+    fixture: 'TextEditingFixture',
+  },
+  {
     id: 'pan-responder',
     title: 'PanResponder',
     group: 'Input',

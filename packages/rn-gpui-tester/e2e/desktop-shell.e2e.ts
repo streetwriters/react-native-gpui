@@ -824,6 +824,26 @@ test('the main window vetoes a close until it is forced', async () => {
   expect(remaining.windows.length).toBeGreaterThan(0);
 });
 
+test('Close in the menu asks the window as its close button does', async () => {
+  await launch('WindowControlFixture');
+  await app.waitForIdle();
+  await app.getByTestId('desktop-open-window').click();
+  await app.waitForIdle();
+
+  await app.press('mod-w');
+  await app.waitForIdle();
+  expect(await textOf('window-close-requests')).toContain('closeRequested: 1');
+  expect((await app.listWindows()).windows.some(w => w.windowId === 1)).toBe(
+    true,
+  );
+
+  // The first request is still unanswered, so a second one closes the window.
+  await app.press('mod-w');
+  await expect
+    .poll(async () => (await app.listWindows()).windows.map(w => w.windowId))
+    .not.toContain(1);
+});
+
 test('a window closed by the platform is removed from the registry', async () => {
   await launch('WindowControlFixture');
   await app.waitForIdle();
