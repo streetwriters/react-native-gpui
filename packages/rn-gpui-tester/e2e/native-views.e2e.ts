@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { launchApp, type DesktopApp } from '@react-native-gpui/testing';
 
 /**
@@ -406,8 +406,15 @@ test.skipIf(!probeOs || !screenReadable)(
       y: host.y + host.height - 30,
     };
 
+    // The system fades a new window in.
     let pixel = await composited();
-    expectColor(pixel(clear.x, clear.y), PROBE);
+    await vi.waitFor(
+      async () => {
+        pixel = await composited();
+        expectColor(pixel(clear.x, clear.y), PROBE);
+      },
+      { timeout: 3000, interval: 100 },
+    );
 
     await click('native-overlay-toggle');
     const overlay = await frameOf('native-view-overlay');
