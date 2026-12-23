@@ -51,7 +51,6 @@ Check these at run time with [`capabilities()`](desktop#capabilities) instead of
 - **WebGPU and WebViews.** There is no WebGPU surface and no web view component yet.
 - **Over-the-air updates.** They are not supported.
 - **Signing.** Windows installers are unsigned unless you provide a certificate. See [Publishing](publishing-desktop).
-- **Engine binaries.** The Hermes binaries that the engine package downloads are not checksum-verified.
 - **Node addons.** Only pure Node-API addons that do not need Node built-in modules load. See [Node addons](native-modules-node-addons).
 
 ## Compatibility

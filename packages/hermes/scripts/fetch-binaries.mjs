@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { request as httpsRequest } from 'node:https';
 import os from 'node:os';
@@ -402,6 +403,22 @@ function download(url, dest, redirects = 0, headers = {}) {
   });
 }
 
+/** Throws unless the archive is the one this package was published with. */
+export function checkArchive(archive, platform, digests = {}) {
+  const expected = digests[platform];
+  if (!expected)
+    throw new Error(
+      `package.json has no hermes.sha256 for ${platform}; add the digest of the release's zip`,
+    );
+  const actual = createHash('sha256')
+    .update(fs.readFileSync(archive))
+    .digest('hex');
+  if (actual !== expected)
+    throw new Error(
+      `${path.basename(archive)} has the wrong SHA-256: expected ${expected}, got ${actual}`,
+    );
+}
+
 /**
  * Downloads the platform's zip from the release named after this package's own
  * version, so a fresh checkout can build without the hermes-engine workflow
@@ -456,6 +473,7 @@ async function downloadFromPin(options) {
     if (token) headers.authorization = `Bearer ${token}`;
     console.log(`Downloading ${url}`);
     await download(url, archive, 0, headers);
+    checkArchive(archive, platform, manifest.hermes?.sha256);
     extractArchive(archive, dir);
   }
   installFrom(dir, stale, tag);

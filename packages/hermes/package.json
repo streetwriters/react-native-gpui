@@ -25,7 +25,15 @@
       "HERMES_BUILD_APPLE_FRAMEWORK=OFF"
     ],
     "workflow": ".github/workflows/hermes-engine.yml",
-    "engineRelease": "0.1.3"
+    "engineRelease": "0.1.3",
+    "sha256": {
+      "darwin-arm64": "b5025dd49e87777f3f90afddb4ec962e9463b02c20ba63152c85ef0418427eb7",
+      "darwin-x64": "35e47d6ea894606bf5edb7efffd24ffdd358cdba70832ab0c488d094d2afbd54",
+      "linux-arm64": "d02659711cc8255db0ebe779346f5a5a7d60abcf88dd3261ed477a42c9e4613c",
+      "linux-x64": "34c603928115f7c2b2e337f3c8c22a4db0842fa447b70b96f2fefee259e39190",
+      "win32-arm64": "d4b769a7e3bb2eb21e55401641f22e3dbdecd7f1d32ef4c4d4b20d1c98aa723c",
+      "win32-x64": "81354fd1df18e66d71488641450f975df47980869928fd7ed6ccbc206c960236"
+    }
   },
   "files": [
     "API",

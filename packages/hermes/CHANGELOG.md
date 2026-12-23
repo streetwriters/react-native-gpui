@@ -2,6 +2,10 @@
 
 All notable changes to `@react-native-gpui/hermes` are listed here. Each version's section becomes the notes of its GitHub release.
 
+## Unreleased
+
+- The engine binaries are checked against the SHA-256 digests in `package.json` before they are unpacked.
+
 ## 0.87.0-alpha.2 - 2026-11-30
 
 - The bundle module exports `ensureBinaries()`, which downloads the platform's VMs and `hermesc` when they are missing, and the compile step calls it too. A fresh install no longer needs `fetch-binaries` run by hand. The download shows its progress on a terminal, and the error when it fails names the script's full path instead of an npm workspace command.
