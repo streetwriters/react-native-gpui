@@ -144,8 +144,7 @@ fn any_handler(cx: &App) -> bool {
     let Some(store) = store_from(cx) else {
         return false;
     };
-    let store = store.read(cx);
-    store.nodes.values().any(|node| node.read(cx).view.on_wheel)
+    !store.read(cx).index.wheel_listeners.is_empty()
 }
 
 fn contains(node: &RNNodeView, page: Point<gpui::Pixels>, cx: &App) -> bool {

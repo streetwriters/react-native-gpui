@@ -40,6 +40,8 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - A `WebSocket` sends the `protocols` and `headers` it is given, and `protocol` is the one the server chose. They were ignored, so GraphQL subscriptions and token logins failed.
 - Closing a `WebSocket` no longer blocks JavaScript until the server answers: messages sent before the close go out first, and a server that does not answer within 3 seconds is dropped. A connection that does not open within 30 seconds fails, and `onclose` gives the reason.
 - An event queued on another thread, such as the layouts of a commit, is delivered at once. It could wait until something else made the window draw.
+- A commit, an animated transform, a press and a scroll cost what they change, not the number of views mounted: inherited state is worked out for the changed views and what is below them, and `onWheel` listeners, `VirtualView`s and scroll views are kept in an index.
+- `onLayout` works on `Text`, `Image` and `TextInput` as it does on `View`, where it never fired, and layouts are sent only to the views that listen.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

@@ -72,10 +72,10 @@ pub(crate) fn update(cx: &mut App) {
         (
             store.host.clone(),
             store
-                .nodes
-                .values()
-                .filter(|node| node.read(cx).component == "VirtualView")
-                .cloned()
+                .index
+                .virtual_views
+                .iter()
+                .filter_map(|tag| store.nodes.get(tag).cloned())
                 .collect(),
         )
     };

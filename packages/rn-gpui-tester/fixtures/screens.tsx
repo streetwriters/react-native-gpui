@@ -45,6 +45,11 @@ export const renderScreen: Record<
       require('./components/TextEditingFixture').default,
       props,
     ),
+  'layout-events': props =>
+    React.createElement(
+      require('./components/LayoutEventsFixture').default,
+      props,
+    ),
   'pan-responder': props =>
     React.createElement(
       require('./components/PanResponderFixture').default,

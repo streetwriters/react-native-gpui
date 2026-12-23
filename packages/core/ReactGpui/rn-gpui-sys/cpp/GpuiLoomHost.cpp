@@ -1062,6 +1062,7 @@ void GpuiLoomHost::flushLocked() {
           node->dirty = 0;
           node->layoutBits &= kWaited;
           op.layout_changed = (dirty & kFrame) != 0;
+          op.reports_layout = true;
           buildViewOp(*node, dirty, op);
         }
         if (observed) {
@@ -1276,6 +1277,7 @@ void GpuiLoomHost::flushNode(
   op.host_index = -1;
   op.frame = {node.frame[0], node.frame[1], node.frame[2], node.frame[3]};
   op.layout_changed = create || frameChanged;
+  op.reports_layout = true;
   // What the extension props are made from: the node's props (parsed into
   // `ext->body`), its state, and for a component with an extractor the frame.
   const bool extChanged = create || node.parsed != nullptr ||

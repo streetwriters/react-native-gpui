@@ -365,7 +365,9 @@ export default {
     onDropCapture: true,
     dragOverStyle: { process: processStateStyle('dragOverStyle') },
     // RN omits iOS listener flags when Platform.OS is an out-of-tree platform.
-    // Fabric's AccessibilityProps needs these flags for native action routing.
+    // Fabric reports a layout only to a view with `onLayout`, and its
+    // AccessibilityProps needs the rest for native action routing.
+    onLayout: true,
     onAccessibilityAction: true,
     onAccessibilityEscape: true,
     onAccessibilityTap: true,

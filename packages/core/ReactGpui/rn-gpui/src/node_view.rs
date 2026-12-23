@@ -5161,6 +5161,7 @@ mod host_component_node_tests {
             has_paragraph: false,
             paragraph: ParagraphFlat::default(),
             layout_changed: false,
+            reports_layout: false,
             layout_patch: 0,
         }
     }

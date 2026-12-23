@@ -226,6 +226,9 @@ pub mod ffi {
         pub has_paragraph: bool,
         pub paragraph: ParagraphFlat, // filled for "Paragraph" from its state's AttributedString
         pub layout_changed: bool,
+        /// Whether the runtime sends `onLayout` for this node, which Fabric does
+        /// itself.
+        pub reports_layout: bool,
         /// What changed in a node whose view props did not (the op then carries
         /// no whole view). 1 content insets and display, 2 border widths, 4
         /// border radii, 8 transform (these four are groups of `view`), 16 the

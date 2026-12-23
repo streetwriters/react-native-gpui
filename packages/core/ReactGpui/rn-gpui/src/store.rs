@@ -98,6 +98,9 @@ pub struct ViewStore {
     /// per insert and once per remove made a first mount of N nodes cost O(N²).
     /// A batch now writes the entries it touches, and a hook borrows the map.
     snapshots: HashMap<i32, crate::extensions::NodeSnapshot>,
+    pub(crate) index: NodeIndex,
+    /// The nodes changed since their inherited state was last worked out.
+    touched: HashSet<i32>,
     log_mount_ops: bool,
     /// A dropped `Subscription` unsubscribes, so the store owns it.
     pub window_bounds_subscription: Option<Subscription>,
@@ -148,6 +151,8 @@ impl ViewStore {
             active_touch_target: None,
             retained_subtrees: HashMap::new(),
             snapshots: HashMap::new(),
+            index: NodeIndex::default(),
+            touched: HashSet::new(),
             log_mount_ops: benchmark_mode().is_none(),
             window_bounds_subscription: None,
             window_state_subscription: None,
@@ -291,6 +296,8 @@ impl ViewStore {
             );
             self.nodes.clear();
             self.snapshots.clear();
+            self.index = NodeIndex::default();
+            self.touched.clear();
             self.accessibility_modal_tags.clear();
             self.hovered.borrow_mut().clear();
             self.active_touch_target = None;
@@ -327,7 +334,7 @@ impl ViewStore {
         }
         for tag in stale {
             self.nodes.remove(&tag);
-            self.snapshots.remove(&tag);
+            self.drop_snapshot(tag);
             self.accessibility_modal_tags.remove(&tag);
             self.overlay_host.update(cx, |host, cx| {
                 host.remove_portal(tag);
@@ -920,6 +927,10 @@ impl ViewStore {
                     if let Some(node) = self.nodes.get(&op.tag).cloned() {
                         let previous_node =
                             (!observers.is_empty()).then(|| node.read(cx).component_node_shallow());
+                        // Whether a node is modal shows in what its siblings inherit.
+                        if node.read(cx).view.accessibility_modal != op.view.accessibility_modal {
+                            self.touched.extend(node.read(cx).parent_tag_cached());
+                        }
                         let (counted, before, effects_before) = {
                             let node = node.read(cx);
                             (
@@ -994,12 +1005,16 @@ impl ViewStore {
                 }
                 _ => log::warn!("[store] unknown mount kind {}", op.kind.repr),
             }
-            let is_scroll = crate::extensions::component_scroll(
-                &op.component,
-                &crate::extensions::parse_extension_props(&op.extension_props_json),
-            )
-            .is_some();
-            if op.layout_changed && (op.component == "View" || is_scroll) {
+            // Fabric reports layouts itself, to the views that listen.
+            if op.reports_layout
+                && op.layout_changed
+                && (op.component == "View"
+                    || crate::extensions::component_scroll(
+                        &op.component,
+                        &crate::extensions::parse_extension_props(&op.extension_props_json),
+                    )
+                    .is_some())
+            {
                 self.host.dispatch_event(
                     op.tag,
                     "topLayout",
@@ -1020,7 +1035,7 @@ impl ViewStore {
             observer.after_batch(&tree, &handle, cx);
             self.apply_commands(&commands, cx);
         }
-        self.refresh_inherited(surface_id, cx);
+        self.refresh_touched(surface_id, cx);
         self.flush_host_reports(cx);
         self.host.on_render();
         // A mount moves views against their scroll views; the store is borrowed
@@ -1039,8 +1054,10 @@ impl ViewStore {
     /// The scroll views that keep their visible content in place, with the
     /// item each is anchored to before a batch moves things.
     fn capture_scroll_anchors(&self, cx: &Context<Self>) -> Vec<ScrollAnchor> {
-        self.nodes
+        self.index
+            .keep_visible
             .iter()
+            .filter_map(|tag| Some((tag, self.nodes.get(tag)?)))
             .filter_map(|(tag, node)| {
                 let node = node.read(cx);
                 let (min_index, threshold) = node.maintain_visible()?;
@@ -1204,8 +1221,10 @@ impl ViewStore {
     fn record_subtree_nodes(&mut self, tags: &[i32], cx: &App) {
         for tag in tags {
             if let Some(entity) = self.nodes.get(tag) {
-                let snapshot = entity.read(cx).snapshot();
-                self.snapshots.insert(*tag, snapshot);
+                let node = entity.read(cx);
+                self.snapshots.insert(*tag, node.snapshot());
+                self.index.note(*tag, node);
+                self.touched.insert(*tag);
             }
         }
     }
@@ -1213,6 +1232,8 @@ impl ViewStore {
     /// Forgets a node, and every tag below it that Fabric no longer reports.
     fn drop_snapshot(&mut self, tag: i32) {
         self.snapshots.remove(&tag);
+        self.index.forget(tag);
+        self.touched.remove(&tag);
     }
 
     /// Re-reads every node, for the paths that mutate the tree outside a batch.
@@ -1277,6 +1298,7 @@ impl ViewStore {
         let animations_enabled =
             !cx.reduce_motion() && !crate::animation_policy::animations_disabled();
         self.rebuild_snapshots(cx);
+        self.touched.clear();
         let tree = crate::extensions::TreeView {
             nodes: std::borrow::Cow::Borrowed(&self.snapshots),
             root_tags,
@@ -1286,8 +1308,172 @@ impl ViewStore {
             retained: &self.retained_subtrees,
         };
         for root in roots {
-            refresh_inherited_tree(root, top_inset, None, &tree, cx);
+            refresh_inherited_tree(root, top_inset, None, None, &tree, cx);
         }
+    }
+
+    /// Works out the inherited state of the nodes a batch changed, and of the
+    /// nodes below them as far as it differs.
+    fn refresh_touched(&mut self, surface_id: i32, cx: &mut Context<Self>) {
+        // The progress of a transition is part of a snapshot, and a renderer may
+        // place its node by anything in the tree.
+        let moving: Vec<i32> = self
+            .transitioning
+            .borrow()
+            .iter()
+            .chain(&self.index.renderers)
+            .copied()
+            .collect();
+        self.record_subtree_nodes(&moving, cx);
+        // A batch that changes most of the tree, such as the first, is cheaper
+        // to walk from the top.
+        if self.touched.len() * 2 > self.nodes.len() {
+            self.refresh_inherited(surface_id, cx);
+            return;
+        }
+        let (touched, other): (HashSet<i32>, HashSet<i32>) = std::mem::take(&mut self.touched)
+            .into_iter()
+            .filter(|tag| self.nodes.contains_key(tag))
+            .partition(|tag| self.snapshots[tag].surface_id == surface_id);
+        self.touched = other;
+
+        // Ancestors first, so a node starts from what its parent has now.
+        let mut depths: HashMap<i32, usize> = HashMap::new();
+        let mut ordered: Vec<(usize, i32)> = touched
+            .iter()
+            .map(|tag| (self.depth_of(*tag, &mut depths), *tag))
+            .collect();
+        ordered.sort_unstable();
+
+        let tree = self.tree_view(cx);
+        let mut visited = HashSet::new();
+        let mut parents: HashMap<i32, PassedDown> = HashMap::new();
+        for (_, tag) in ordered {
+            if visited.contains(&tag) {
+                continue;
+            }
+            let node = self.nodes[&tag].clone();
+            let parent = self.snapshots[&tag].parent.and_then(|parent_tag| {
+                let parent = self.nodes.get(&parent_tag)?;
+                let passed = parents.entry(parent_tag).or_insert_with(|| {
+                    let parent = parent.read(cx);
+                    PassedDown::new(
+                        parent.inherited.clone(),
+                        parent.inherit_input(&tree),
+                        parent,
+                        cx,
+                    )
+                });
+                Some(passed.to(node.read(cx)))
+            });
+            refresh_inherited_tree(
+                node,
+                self.top_inset,
+                parent,
+                Some((&touched, &mut visited)),
+                &tree,
+                cx,
+            );
+        }
+    }
+
+    fn depth_of(&self, tag: i32, known: &mut HashMap<i32, usize>) -> usize {
+        let mut path = Vec::new();
+        let mut current = Some(tag);
+        let mut depth = 0;
+        while let Some(tag) = current {
+            if let Some(found) = known.get(&tag) {
+                depth = *found + 1;
+                break;
+            }
+            path.push(tag);
+            current = self.snapshots.get(&tag).and_then(|node| node.parent);
+        }
+        for tag in path.into_iter().rev() {
+            known.insert(tag, depth);
+            depth += 1;
+        }
+        known[&tag]
+    }
+
+    /// Refreshes one node after it changed outside a batch.
+    pub(crate) fn refresh_node(&mut self, tag: i32, cx: &mut Context<Self>) {
+        let Some(surface_id) = self.nodes.get(&tag).map(|node| node.read(cx).surface_id) else {
+            return;
+        };
+        self.record_subtree_nodes(&[tag], cx);
+        self.refresh_touched(surface_id, cx);
+    }
+}
+
+/// The nodes that answer a question asked on every batch, press or scroll.
+#[derive(Default)]
+pub(crate) struct NodeIndex {
+    /// Drawn or placed by an extension's renderer.
+    renderers: HashSet<i32>,
+    /// Scroll views that keep their visible content in place.
+    keep_visible: HashSet<i32>,
+    pub(crate) scroll_views: HashSet<i32>,
+    pub(crate) virtual_views: HashSet<i32>,
+    pub(crate) wheel_listeners: HashSet<i32>,
+}
+
+impl NodeIndex {
+    fn note(&mut self, tag: i32, node: &RNNodeView) {
+        let mut set = |tags: &mut HashSet<i32>, belongs: bool| {
+            if belongs {
+                tags.insert(tag);
+            } else {
+                tags.remove(&tag);
+            }
+        };
+        set(
+            &mut self.renderers,
+            crate::extensions::component_renderer(&node.component).is_some(),
+        );
+        set(&mut self.keep_visible, node.maintain_visible().is_some());
+        set(&mut self.scroll_views, node.scroll.is_some());
+        set(&mut self.virtual_views, node.component == "VirtualView");
+        set(&mut self.wheel_listeners, node.view.on_wheel);
+    }
+
+    fn forget(&mut self, tag: i32) {
+        for tags in [
+            &mut self.renderers,
+            &mut self.keep_visible,
+            &mut self.scroll_views,
+            &mut self.virtual_views,
+            &mut self.wheel_listeners,
+        ] {
+            tags.remove(&tag);
+        }
+    }
+}
+
+/// What a node gives its children to inherit.
+struct PassedDown {
+    inherited: Inherited,
+    input: InheritInput,
+    modal_children: usize,
+}
+
+impl PassedDown {
+    fn new(inherited: Inherited, input: InheritInput, node: &RNNodeView, cx: &App) -> Self {
+        Self {
+            inherited,
+            input,
+            modal_children: node
+                .children
+                .iter()
+                .filter(|(_, child)| child.read(cx).view.accessibility_modal)
+                .count(),
+        }
+    }
+
+    fn to(&self, child: &RNNodeView) -> (Inherited, InheritInput) {
+        let mut input = self.input.clone();
+        input.other_modal_child = self.modal_children > usize::from(child.view.accessibility_modal);
+        (self.inherited.clone(), input)
     }
 }
 
@@ -1303,10 +1489,14 @@ struct InheritedUpdate {
     render_affecting: bool,
 }
 
+/// Refreshes `node` and what is below it. With `touched`, the nodes known to have
+/// changed and the ones already done, it goes below a node only when that node
+/// is one of them or inherits something else than before.
 fn refresh_inherited_tree(
     node: Entity<RNNodeView>,
     top_inset: f32,
     parent: Option<(Inherited, InheritInput)>,
+    mut touched: Option<(&HashSet<i32>, &mut HashSet<i32>)>,
     tree: &crate::extensions::TreeView,
     cx: &mut Context<ViewStore>,
 ) {
@@ -1317,16 +1507,6 @@ fn refresh_inherited_tree(
     while let Some((node, parent)) = pending.pop() {
         let own = node.read(cx).inherit_input(tree);
         let inherited = inherit(parent.as_ref().map(|(p, i)| (p, i)), &own);
-        let children: Vec<Entity<RNNodeView>> = node
-            .read(cx)
-            .children
-            .iter()
-            .map(|(_, child)| child.clone())
-            .collect();
-        let modal_children = children
-            .iter()
-            .filter(|child| child.read(cx).view.accessibility_modal)
-            .count();
         let (renderer_frame, renderer_decoration, changed, render_affecting) = {
             let view = node.read(cx);
             let frame = crate::extensions::component_renderer(&view.component)
@@ -1340,16 +1520,23 @@ fn refresh_inherited_tree(
                 !view.inherited.same_render_affecting(&inherited),
             )
         };
-        for child in children {
-            let child_is_modal = child.read(cx).view.accessibility_modal;
-            let mut parent_input = own.clone();
-            parent_input.other_modal_child = modal_children > usize::from(child_is_modal);
-            pending.push((child, Some((inherited.clone(), parent_input))));
+        let descend = touched.as_mut().is_none_or(|(touched, visited)| {
+            let tag = node.read(cx).tag;
+            visited.insert(tag);
+            changed || touched.contains(&tag)
+        });
+        let hides_self = own.hides_subtree;
+        if descend {
+            let view = node.read(cx);
+            let passed = PassedDown::new(inherited.clone(), own, view, cx);
+            for (_, child) in &view.children {
+                pending.push((child.clone(), Some(passed.to(child.read(cx)))));
+            }
         }
         updates.push(InheritedUpdate {
             node,
             inherited,
-            hides_self: own.hides_subtree,
+            hides_self,
             renderer_frame,
             renderer_decoration,
             changed,
@@ -1542,6 +1729,7 @@ mod test_app_context_tests {
             has_paragraph: false,
             paragraph: ParagraphFlat::default(),
             layout_changed: false,
+            reports_layout: false,
             layout_patch: 0,
         }
     }

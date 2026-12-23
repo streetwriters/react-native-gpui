@@ -360,6 +360,12 @@ export const screens = [
     fixture: 'TextEditingFixture',
   },
   {
+    id: 'layout-events',
+    title: 'onLayout',
+    group: 'Layout',
+    fixture: 'LayoutEventsFixture',
+  },
+  {
     id: 'pan-responder',
     title: 'PanResponder',
     group: 'Input',

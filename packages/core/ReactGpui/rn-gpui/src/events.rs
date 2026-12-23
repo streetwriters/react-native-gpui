@@ -715,8 +715,13 @@ pub fn send(
     if matches!(phase, Phase::Start) {
         // What React measures on the press (its retention region) is where the
         // node is now, scrolled as far as it has been.
-        let nodes: Vec<_> = store.read(cx).nodes.values().cloned().collect();
-        for node in nodes {
+        let store = store.read(cx);
+        for node in store
+            .index
+            .scroll_views
+            .iter()
+            .filter_map(|tag| store.nodes.get(tag))
+        {
             node.read(cx).flush_scroll_state(&host);
         }
     }
