@@ -685,6 +685,7 @@ add_library(rn_gpui_core STATIC
   GpuiHost.cpp
   GpuiHttpClient.cpp
   GpuiHttpBridge.cpp
+  GpuiCertificates.cpp
   GpuiNetworkConfig.cpp
   GpuiStartupSignpost.cpp
   GpuiJsEngine.cpp
@@ -1327,6 +1328,8 @@ if(MSVC)
   endfunction()
 
   if(RN_GPUI_UNITY_BUILD)
+    # wincrypt.h and OpenSSL define the same names.
+    set_source_files_properties(GpuiCertificates.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
     rn_gpui_disable_unity_for_vendored("${CMAKE_CURRENT_BINARY_DIR}")
     # The app's library sources come from several packages, whose file-scope
     # names can collide once merged into one translation unit.

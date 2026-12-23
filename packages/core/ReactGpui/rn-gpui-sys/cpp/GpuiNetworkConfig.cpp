@@ -1,4 +1,5 @@
 #include "GpuiNetworkConfig.h"
+#include "GpuiCertificates.h"
 #include "GpuiNetworkRequest.h"
 
 #include <glog/logging.h>
@@ -553,9 +554,14 @@ std::string systemCaBundle() {
 
 void applyNetworkConfig(CURL* handle, const std::string& url) {
 #if defined(_WIN32)
-  // OpenSSL has no roots of its own on Windows: use the system's store.
+  // libcurl checks the host name itself.
   curl_easy_setopt(
-      handle, CURLOPT_SSL_OPTIONS, static_cast<long>(CURLSSLOPT_NATIVE_CA));
+      handle,
+      CURLOPT_SSL_CTX_FUNCTION,
+      +[](CURL*, void* context, void*) -> CURLcode {
+        verifyWithSystem(static_cast<SSL_CTX*>(context), {});
+        return CURLE_OK;
+      });
 #endif
   if (const auto bundle = systemCaBundle(); !bundle.empty()) {
     curl_easy_setopt(handle, CURLOPT_CAINFO, bundle.c_str());

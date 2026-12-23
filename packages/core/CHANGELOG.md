@@ -30,6 +30,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - A release build writes warnings and errors to a log file in the app's data folder: JavaScript errors with their stack, Rust panics with a backtrace, and uncaught C++ exceptions. `RN_GPUI_LOG_FILE` names another file.
 - An app that cannot start, because its bundle is missing or its window cannot be opened, shows a system message with the reason instead of ending without a word.
 - After an error React Native calls fatal, a release build asks whether to restart the app. It left an empty window.
+- On Windows a server's certificate is verified by Windows itself. A site whose root certificate the PC had not needed before was refused, because Windows installs a root the first time it verifies one with it.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

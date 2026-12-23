@@ -24,17 +24,14 @@
 #if defined(__APPLE__)
 #include <Security/Security.h>
 #endif
-#if defined(_WIN32)
-#include <openssl/err.h>
-#include <openssl/x509.h>
-#include <wincrypt.h>
-#include <windows.h>
-#endif
 
 namespace rngpui {
 /// The file the system keeps its trusted certificates in, or an empty string
 /// where they are not in a file (GpuiNetworkConfig.cpp).
 std::string systemCaBundle();
+/// Makes a TLS context ask Windows whether to trust a server
+/// (GpuiCertificates.cpp).
+void verifyWithSystem(SSL_CTX* context, const std::string& hostname);
 } // namespace rngpui
 
 namespace facebook::react {
@@ -103,39 +100,6 @@ bool verifyWithMacSystemTrust(
 }
 #endif
 
-#if defined(_WIN32)
-void loadWindowsSystemRoots(boost::asio::ssl::context& context) {
-  const DWORD scopes[] = {
-      CERT_SYSTEM_STORE_CURRENT_USER, CERT_SYSTEM_STORE_LOCAL_MACHINE};
-  for (const auto scope : scopes) {
-    HCERTSTORE store = CertOpenStore(
-        CERT_STORE_PROV_SYSTEM_W,
-        0,
-        0,
-        scope | CERT_STORE_OPEN_EXISTING_FLAG | CERT_STORE_READONLY_FLAG,
-        L"ROOT");
-    if (store == nullptr) {
-      continue;
-    }
-    PCCERT_CONTEXT certificateContext = nullptr;
-    while ((certificateContext = CertEnumCertificatesInStore(
-                store, certificateContext)) != nullptr) {
-      const unsigned char* encoded = certificateContext->pbCertEncoded;
-      X509* certificate = d2i_X509(
-          nullptr,
-          &encoded,
-          static_cast<long>(certificateContext->cbCertEncoded));
-      if (certificate != nullptr) {
-        X509_STORE_add_cert(
-            SSL_CTX_get_cert_store(context.native_handle()), certificate);
-        X509_free(certificate);
-        ERR_clear_error(); // Ignore duplicate certificates in the store.
-      }
-    }
-    CertCloseStore(store, 0);
-  }
-}
-#endif
 } // namespace
 
 extern "C" uint64_t rn_gpui_websocket_messages_in_flight() noexcept {
@@ -244,9 +208,7 @@ void WebSocketClient::connect(
                    << error.what();
     }
     impl_->tlsContext_.set_verify_mode(boost::asio::ssl::verify_peer);
-#if defined(_WIN32)
-    loadWindowsSystemRoots(impl_->tlsContext_);
-#endif
+    rngpui::verifyWithSystem(impl_->tlsContext_.native_handle(), impl_->uri_->hostname());
     auto ws = impl_->ws_.wlock();
     ws->emplace<TlsWebSocket>(impl_->ioContext_, impl_->tlsContext_);
     auto& tls = std::get<TlsWebSocket>(*ws);
