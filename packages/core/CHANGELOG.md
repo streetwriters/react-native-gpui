@@ -31,6 +31,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - An app that cannot start, because its bundle is missing or its window cannot be opened, shows a system message with the reason instead of ending without a word.
 - After an error React Native calls fatal, a release build asks whether to restart the app. It left an empty window.
 - On Windows a server's certificate is verified by Windows itself. A site whose root certificate the PC had not needed before was refused, because Windows installs a root the first time it verifies one with it.
+- The runtime is built with OpenSSL 3.5.10, the long-term support release, and curl 8.24.0. It had OpenSSL 3.3.2 and curl 8.11.1, which no longer get security fixes. OpenSSL reads no `openssl.cnf`.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

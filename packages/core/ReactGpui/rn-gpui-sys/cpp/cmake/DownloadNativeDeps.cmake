@@ -142,14 +142,14 @@ rn_gpui_download_extract(glog "glog-0.3.5.tar.gz"
 rn_gpui_download_extract(nlohmann_json "json-3.11.2.tar.gz"
   "https://github.com/nlohmann/json/archive/v3.11.2.tar.gz"
   "d69f9deb6a75e2580465c6c4c5111b89c4dc2fa94e3a85fcd2ffcd9a143d9273" RN_GPUI_NLOHMANN_JSON_ARCHIVE_DIR)
-rn_gpui_download_extract(curl "curl-8.11.1.tar.gz"
-  "https://curl.se/download/curl-8.11.1.tar.gz"
-  "a889ac9dbba3644271bd9d1302b5c22a088893719b72be3487bc3d401e5c4e80" RN_GPUI_CURL_ARCHIVE_DIR)
+rn_gpui_download_extract(curl "curl-8.24.0.tar.gz"
+  "https://curl.se/download/curl-8.24.0.tar.gz"
+  "879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4" RN_GPUI_CURL_ARCHIVE_DIR)
 # OpenSSL is only needed to build it, so its archive is fetched by
 # rn_gpui_build_openssl below and only when no built copy is cached.
-set(RN_GPUI_OPENSSL_ARCHIVE_NAME "openssl-3.3.2.tar.gz")
-set(RN_GPUI_OPENSSL_ARCHIVE_URL "https://www.openssl.org/source/openssl-3.3.2.tar.gz")
-set(RN_GPUI_OPENSSL_ARCHIVE_SHA256 "2e8a40b01979afe8be0bbfb3de5dc1c6709fedb46d6c89c10da114ab5fc3d281")
+set(RN_GPUI_OPENSSL_ARCHIVE_NAME "openssl-3.5.10.tar.gz")
+set(RN_GPUI_OPENSSL_ARCHIVE_URL "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz")
+set(RN_GPUI_OPENSSL_ARCHIVE_SHA256 "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03")
 
 # OpenSSL's upstream project uses Configure + Make rather than CMake. Build a
 # static copy into the shared cache before CMake discovers it; this keeps CURL
@@ -179,7 +179,13 @@ endif()
 # is not needed. The Xcode toolchain cc has no default sysroot, so
 # <inttypes.h> is missing from every OpenSSL compile unless SDKROOT names
 # the SDK; OpenSSL's Makefile does not pass -isysroot itself.
-set(_openssl_configure_options no-shared no-tests no-apps)
+# no-autoload-config: an app must not take settings from an openssl.cnf at a
+# path that belongs to the machine it was built on.
+set(_openssl_configure_options no-shared no-tests no-apps no-autoload-config)
+if(NOT WIN32)
+  # Where the system keeps its own certificates, instead of the build's prefix.
+  list(APPEND _openssl_configure_options --openssldir=/etc/ssl)
+endif()
 set(_openssl_env ${CMAKE_COMMAND} -E env)
 set(_openssl_sdk "")
 if(APPLE)
@@ -197,7 +203,7 @@ endif()
 # from the environment. Builds that differ in any of them each get their own
 # copy, so they never overwrite or reuse each other's.
 set(_openssl_key_inputs
-  "openssl=3.3.2" "sha256=${RN_GPUI_OPENSSL_ARCHIVE_SHA256}"
+  "openssl=3.5.10" "sha256=${RN_GPUI_OPENSSL_ARCHIVE_SHA256}"
   "target=${_openssl_target}" "options=${_openssl_configure_options}"
   "system=${CMAKE_SYSTEM_NAME}" "processor=${CMAKE_SYSTEM_PROCESSOR}"
   "build_type=${CMAKE_BUILD_TYPE}"
@@ -213,7 +219,7 @@ string(SHA256 _openssl_key_hash "${_openssl_key_text}")
 string(SUBSTRING "${_openssl_key_hash}" 0 16 _openssl_key_hash)
 string(TOLOWER "${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}-${CMAKE_BUILD_TYPE}" _openssl_key_name)
 set(RN_GPUI_OPENSSL_DIR
-  "${RN_GPUI_NATIVE_DEPS_CACHE}/openssl/3.3.2-${_openssl_key_name}-${_openssl_key_hash}")
+  "${RN_GPUI_NATIVE_DEPS_CACHE}/openssl/3.5.10-${_openssl_key_name}-${_openssl_key_hash}")
 set(RN_GPUI_OPENSSL_INSTALL "${RN_GPUI_OPENSSL_DIR}/install")
 # Written last, once the install is whole; a folder without it is a build that
 # was interrupted and is started again.
@@ -235,7 +241,7 @@ function(rn_gpui_build_openssl)
   # Configure and make build inside the source tree, so every key builds in a
   # copy of its own and the cached sources stay untouched.
   file(ARCHIVE_EXTRACT INPUT "${_openssl_archive}" DESTINATION "${_openssl_work}")
-  file(GLOB _openssl_roots LIST_DIRECTORIES TRUE "${_openssl_work}/openssl-3.3.2*")
+  file(GLOB _openssl_roots LIST_DIRECTORIES TRUE "${_openssl_work}/openssl-3.5.10*")
   list(GET _openssl_roots 0 RN_GPUI_OPENSSL_SOURCE_DIR)
   message(STATUS "Building OpenSSL ${_openssl_target} into ${RN_GPUI_OPENSSL_INSTALL}")
   # OpenSSL's Configure needs a native Windows Perl. Git for Windows ships an
@@ -307,7 +313,7 @@ list(PREPEND CMAKE_PREFIX_PATH "${RN_GPUI_OPENSSL_INSTALL}")
 set(OPENSSL_ROOT_DIR "${RN_GPUI_OPENSSL_INSTALL}" CACHE PATH "GPUI build-cache OpenSSL" FORCE)
 set(OPENSSL_USE_STATIC_LIBS TRUE)
 
-file(GLOB _curl_roots LIST_DIRECTORIES TRUE "${RN_GPUI_CURL_ARCHIVE_DIR}/curl-8.11.1*")
+file(GLOB _curl_roots LIST_DIRECTORIES TRUE "${RN_GPUI_CURL_ARCHIVE_DIR}/curl-8.24.0*")
 list(GET _curl_roots 0 RN_GPUI_CURL_SOURCE_DIR)
 
 file(MAKE_DIRECTORY "${RN_GPUI_NATIVE_DEPS_PREPARED}")
