@@ -181,6 +181,19 @@ impl ViewStore {
             .or_else(|| (surface_id == APP_SURFACE_ID).then_some(self.window))
     }
 
+    /// The main window, which can be closed by now, then the others.
+    pub(crate) fn window_candidates(&self) -> Vec<AnyWindowHandle> {
+        std::iter::once(self.window)
+            .chain(self.windows.values().copied())
+            .collect()
+    }
+
+    /// The window a node is in.
+    pub(crate) fn window_of(&self, node: &Entity<RNNodeView>, cx: &gpui::App) -> AnyWindowHandle {
+        self.window_for(node.read(cx).surface_id)
+            .unwrap_or(self.window)
+    }
+
     pub fn surfaces_in_window(&self, window: AnyWindowHandle) -> Vec<i32> {
         self.windows
             .iter()

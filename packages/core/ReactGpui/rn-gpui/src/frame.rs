@@ -4,7 +4,7 @@
 //! NativeAnimated also has a 16 ms foreground timer.
 
 use crate::host::Host;
-use gpui::Window;
+use gpui::{AppContext, Window};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -100,36 +100,30 @@ impl FrameHook {
 
         let host = self.host.clone();
         let state = self.state.clone();
-        window
-            .spawn(cx, async move |cx| loop {
-                cx.background_executor()
-                    .timer(Duration::from_millis(16))
-                    .await;
+        let window = window.window_handle();
+        // Not the window's own task: animations in the other windows go on once
+        // this one closes.
+        cx.spawn(async move |cx| loop {
+            cx.background_executor()
+                .timer(Duration::from_millis(16))
+                .await;
 
-                if !state.animation_active.get() {
-                    state.animation_ticker_running.set(false);
-                    let hook = FrameHook {
-                        host: host.clone(),
-                        state: state.clone(),
-                    };
-                    let _ = cx.update(|window, _| hook.arm(window));
-                    break;
-                }
+            if !state.animation_active.get() {
+                state.animation_ticker_running.set(false);
+                let hook = FrameHook {
+                    host: host.clone(),
+                    state: state.clone(),
+                };
+                let _ = cx.update_window(window, |_, window, _| hook.arm(window));
+                break;
+            }
 
-                state.active_until_ms.set(
-                    state.epoch.elapsed().as_millis() as u64 + ACTIVITY_WINDOW.as_millis() as u64,
-                );
-                if cx
-                    .update(|_window, _| {
-                        host.on_frame(crate::events::now_ms());
-                    })
-                    .is_err()
-                {
-                    state.animation_ticker_running.set(false);
-                    break;
-                }
-            })
-            .detach();
+            state
+                .active_until_ms
+                .set(state.epoch.elapsed().as_millis() as u64 + ACTIVITY_WINDOW.as_millis() as u64);
+            cx.update(|_| host.on_frame(crate::events::now_ms()));
+        })
+        .detach();
     }
 
     pub fn set_gesture_active(&self, active: bool, window: &mut Window) {

@@ -2669,29 +2669,25 @@ pub fn run_with(mut config: DesktopAppConfig) {
                         }
                     }
                     MainEvent::AnimatedActivity(active) => {
-                        let mut target = None;
-                        store.update(cx, |store, _cx| {
-                            target = Some((store.window, store.frame_hook.clone()));
+                        let (windows, frame_hook) = store.read_with(cx, |store, _| {
+                            (store.window_candidates(), store.frame_hook.clone())
                         });
-                        if let Some((window, frame_hook)) = target {
-                            if let Err(error) =
-                                cx.update_window(window, move |_root, window, cx| {
-                                    frame_hook.set_animation_active(active, window, cx);
-                                })
-                            {
-                                log::debug!(
-                                    "[native-animated] failed to update GPUI window activity: {error}"
-                                );
-                            }
-                        } else if std::env::var_os("RN_GPUI_DEBUG_ANIMATION").is_some() {
-                            log::warn!("[native-animated] animation activity has no window");
+                        // Any window that is still open will do.
+                        let started = windows.into_iter().any(|window| {
+                            cx.update_window(window, |_root, window, cx| {
+                                frame_hook.set_animation_active(active, window, cx);
+                            })
+                            .is_ok()
+                        });
+                        if !started {
+                            log::debug!("[native-animated] animation activity has no window");
                         }
                     }
                     MainEvent::TextInputCommand { tag, focus } => {
                         let target = {
                             let mut target = None;
                             store.update(cx, |store, _cx| {
-                                target = store.nodes.get(&tag).cloned().map(|node| (store.window, node));
+                                target = store.nodes.get(&tag).cloned().map(|node| (store.window_of(&node, _cx), node));
                             });
                             target
                         };
@@ -2711,7 +2707,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
                                     .nodes
                                     .get(&tag)
                                     .cloned()
-                                    .map(|node| (store.window, node));
+                                    .map(|node| (store.window_of(&node, _cx), node));
                             });
                             target
                         };
@@ -2731,10 +2727,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
                             let mut target = None;
                             store.update(cx, |store, _cx| {
                                 target = store.nodes.get(&tag).cloned().map(|node| {
-                                    let window = store
-                                        .window_for(node.read(_cx).surface_id)
-                                        .unwrap_or(store.window);
-                                    (window, node)
+                                    (store.window_of(&node, _cx), node)
                                 });
                             });
                             target
@@ -2751,7 +2744,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
                         let target = {
                             let mut target = None;
                             store.update(cx, |store, _cx| {
-                                target = store.nodes.get(&tag).cloned().map(|node| (store.window, node));
+                                target = store.nodes.get(&tag).cloned().map(|node| (store.window_of(&node, _cx), node));
                             });
                             target
                         };
@@ -2774,7 +2767,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
                         let target = {
                             let mut target = None;
                             store.update(cx, |store, _cx| {
-                                target = store.nodes.get(&tag).cloned().map(|node| (store.window, node));
+                                target = store.nodes.get(&tag).cloned().map(|node| (store.window_of(&node, _cx), node));
                             });
                             target
                         };
