@@ -45,6 +45,8 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - An installed app ignores `RN_GPUI_BUNDLE`, `RN_GPUI_ASSETS_DIR`, `RN_GPUI_DEV_MODE` and `RN_GPUI_NODE_ADDON_PATH`, with which anyone who could set a variable could make it load other code.
 - The main window comes back maximized if it was closed so, keeps the size to return to, opens on the display it was on, and no longer moves a little at each start on Windows. Its state is saved once a move or resize has settled and on quit, not at every step.
 - Native animations advance four times a second instead of sixty while every window is hidden or minimized.
+- Decoded images no view shows are kept up to 64 MB and released after that, or at once when the system runs low on memory. They stayed for the life of the app: after 120 images of 1000×1000, the tester uses 370 MB instead of 1,069 MB.
+- An image is downloaded once instead of twice, and one that failed to load is tried again when it is next shown.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

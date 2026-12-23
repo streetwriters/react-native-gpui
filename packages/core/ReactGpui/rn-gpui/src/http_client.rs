@@ -98,6 +98,16 @@ impl HttpClient for RnHttpClient {
         Box::pin(async move {
             let method = request.method().as_str().to_string();
             let uri = request.uri().to_string();
+            if method == "GET"
+                && request
+                    .extensions()
+                    .get::<crate::image_loader::Downloading>()
+                    .is_none()
+            {
+                if let Some(bytes) = crate::image_loader::shared_bytes(&uri).await {
+                    return Ok(http::Response::new(AsyncBody::from_bytes(bytes.into())));
+                }
+            }
             let headers = request
                 .headers()
                 .iter()

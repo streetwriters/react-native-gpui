@@ -50,6 +50,11 @@ export const renderScreen: Record<
       require('./components/LayoutEventsFixture').default,
       props,
     ),
+  'image-cache': props =>
+    React.createElement(
+      require('./components/ImageCacheFixture').default,
+      props,
+    ),
   'pan-responder': props =>
     React.createElement(
       require('./components/PanResponderFixture').default,

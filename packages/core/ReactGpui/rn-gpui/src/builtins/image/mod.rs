@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::extensions::{register_component_renderer, ComponentNode, ComponentRenderer};
 
+pub(crate) mod idle;
 mod processed;
 
 struct ImageRenderer;
@@ -36,16 +37,24 @@ fn fit_for(resize_mode: Option<&str>) -> ObjectFit {
     }
 }
 
-fn plain(uri: &str) -> Option<gpui::Img> {
+/// Where GPUI loads the image from. The same `uri` always gives the same entry
+/// of its cache.
+fn source(uri: &str) -> Option<gpui::ImageSource> {
     if let Some(data) = uri.strip_prefix("data:") {
-        crate::node_view::decode_data_image(data).map(|image| gpui::img(std::sync::Arc::new(image)))
+        crate::node_view::decode_data_image(data).map(|image| std::sync::Arc::new(image).into())
     } else if let Some(path) = crate::image_loader::file_uri_path(uri) {
-        Some(gpui::img(path))
+        Some(path.into())
     } else {
-        Some(gpui::img(
-            crate::image_loader::dev_server_asset_url(uri).into_owned(),
-        ))
+        Some(
+            crate::image_loader::dev_server_asset_url(uri)
+                .into_owned()
+                .into(),
+        )
     }
+}
+
+fn plain(uri: &str) -> Option<gpui::Img> {
+    source(uri).map(gpui::img)
 }
 
 /// The image at its natural size, repeated across the box.
@@ -95,6 +104,7 @@ fn tiled(uri: String, tint: u32, blur: f32) -> AnyElement {
 
 fn paint(props: &Value, size: (f32, f32)) -> Option<AnyElement> {
     let uri = props.get("uri")?.as_str()?;
+    idle::note_drawn(uri);
     let resize_mode = props.get("resizeMode").and_then(Value::as_str);
     let tint = props.get("tintColor").and_then(Value::as_u64).unwrap_or(0) as u32;
     let blur = props

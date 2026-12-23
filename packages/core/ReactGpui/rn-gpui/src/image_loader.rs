@@ -7,7 +7,7 @@ use rn_gpui_sys::{ffi, IMAGE_CACHE_QUERY_HANDLER, IMAGE_HANDLER};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{
     borrow::Cow,
-    collections::{HashMap, VecDeque},
+    collections::{BTreeMap, HashMap, VecDeque},
     io::Cursor,
     sync::{Mutex, OnceLock},
 };
@@ -178,6 +178,76 @@ async fn load_dimensions(
         .map_err(|error| error.to_string())
 }
 
+/// Marks the loader's own request, which `RnHttpClient` always sends.
+#[derive(Clone)]
+pub(crate) struct Downloading;
+
+fn download_request(
+    url: &str,
+) -> Result<gpui::http_client::http::Request<gpui::http_client::AsyncBody>, String> {
+    let mut request = gpui::http_client::http::Request::builder()
+        .uri(url)
+        .body(().into())
+        .map_err(|error| error.to_string())?;
+    request.extensions_mut().insert(Downloading);
+    Ok(request)
+}
+
+type Waiting = Vec<futures::channel::oneshot::Sender<Option<Vec<u8>>>>;
+
+/// The images being downloaded, with who else wants them.
+static DOWNLOADS: Mutex<BTreeMap<String, Waiting>> = Mutex::new(BTreeMap::new());
+
+/// A download other loads of the same image wait for.
+struct Download {
+    url: String,
+    bytes: Option<Vec<u8>>,
+}
+
+impl Download {
+    fn start(url: &str) -> Self {
+        DOWNLOADS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .entry(url.to_owned())
+            .or_default();
+        Self {
+            url: url.to_owned(),
+            bytes: None,
+        }
+    }
+}
+
+impl Drop for Download {
+    fn drop(&mut self) {
+        let waiting = DOWNLOADS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&self.url);
+        for waiting in waiting.into_iter().flatten() {
+            let _ = waiting.send(self.bytes.clone());
+        }
+    }
+}
+
+/// The bytes of an image that is cached or on its way already, so what draws it
+/// does not download it again. `None` when nothing asked for `url` yet, or that
+/// download failed.
+pub(crate) async fn shared_bytes(url: &str) -> Option<Vec<u8>> {
+    if let Some(bytes) = cached_bytes(url) {
+        return Some(bytes);
+    }
+    let bytes = {
+        let mut downloads = DOWNLOADS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (sender, receiver) = futures::channel::oneshot::channel();
+        downloads.get_mut(url)?.push(sender);
+        receiver
+    };
+    bytes.await.ok().flatten()
+}
+
 /// The encoded bytes of an image source: a `data:` URI, a file, a Metro asset
 /// URL, any http(s) URL, or a plain path.
 pub(crate) async fn load_bytes(
@@ -213,8 +283,13 @@ async fn load_bytes_reporting(
     } else if uri.starts_with("http://") || uri.starts_with("https://") {
         use futures::AsyncReadExt;
         let request_url = dev_server_asset_url(uri);
+        if let Some(bytes) = shared_bytes(&request_url).await {
+            progress(bytes.len() as i64, bytes.len() as i64);
+            return Ok(bytes);
+        }
+        let mut download = Download::start(&request_url);
         let mut response = client
-            .get(&request_url, ().into(), true)
+            .send(download_request(&request_url)?)
             .await
             .map_err(|error| error.to_string())?;
         if !response.status().is_success() {
@@ -245,6 +320,7 @@ async fn load_bytes_reporting(
             }
         }
         progress(bytes.len() as i64, total);
+        download.bytes = Some(bytes.clone());
         bytes
     } else {
         std::fs::read(uri).map_err(|error| error.to_string())?

@@ -294,8 +294,11 @@ impl ViewStore {
                 "[store] React instance going away: dropping {} nodes and every root child",
                 self.nodes.len()
             );
-            self.nodes.clear();
             self.snapshots.clear();
+            for tag in self.nodes.keys() {
+                crate::builtins::image::idle::show(*tag, None);
+            }
+            self.nodes.clear();
             self.index = NodeIndex::default();
             self.touched.clear();
             self.accessibility_modal_tags.clear();
@@ -1049,6 +1052,7 @@ impl ViewStore {
         });
         self.schedule_hover_retarget(cx);
         crate::builtins::native_root::draw_settling_now(target, cx);
+        crate::builtins::image::idle::schedule_trim(cx);
     }
 
     /// The scroll views that keep their visible content in place, with the
@@ -1435,9 +1439,14 @@ impl NodeIndex {
         set(&mut self.scroll_views, node.scroll.is_some());
         set(&mut self.virtual_views, node.component == "VirtualView");
         set(&mut self.wheel_listeners, node.view.on_wheel);
+        if node.component == "Image" {
+            let uri = node.extension_props.get("uri");
+            crate::builtins::image::idle::show(tag, uri.and_then(serde_json::Value::as_str));
+        }
     }
 
     fn forget(&mut self, tag: i32) {
+        crate::builtins::image::idle::show(tag, None);
         for tags in [
             &mut self.renderers,
             &mut self.keep_visible,

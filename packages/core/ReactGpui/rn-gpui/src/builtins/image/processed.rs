@@ -48,6 +48,27 @@ fn process(bytes: &[u8], tint: u32, blur: f32) -> anyhow::Result<Arc<RenderImage
     Ok(Arc::new(RenderImage::new(vec![Frame::new(rgba)])))
 }
 
+/// Drops every version of `uri`.
+pub(crate) fn forget(uri: &str, cx: &mut App) {
+    let prefix = format!("{uri}|");
+    let dropped: Vec<Entry> = {
+        let mut entries = cache()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let keys: Vec<String> = entries
+            .iter()
+            .filter(|(key, entry)| key.starts_with(&prefix) && !matches!(entry, Entry::Loading))
+            .map(|(key, _)| key.clone())
+            .collect();
+        keys.iter().filter_map(|key| entries.remove(key)).collect()
+    };
+    for entry in dropped {
+        if let Entry::Ready(image) = entry {
+            cx.drop_image(image, None);
+        }
+    }
+}
+
 /// The decoded image for `uri`, loading it on first ask: `None` while it loads.
 pub(crate) fn image(
     uri: &str,

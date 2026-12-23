@@ -366,6 +366,12 @@ export const screens = [
     fixture: 'LayoutEventsFixture',
   },
   {
+    id: 'image-cache',
+    title: 'Image cache',
+    group: 'Components',
+    fixture: 'ImageCacheFixture',
+  },
+  {
     id: 'pan-responder',
     title: 'PanResponder',
     group: 'Input',

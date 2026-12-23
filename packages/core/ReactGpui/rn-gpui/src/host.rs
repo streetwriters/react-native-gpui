@@ -193,7 +193,12 @@ impl Host {
         #[cfg(test)]
         let _ = self;
         #[cfg(not(test))]
-        self.lock().emit_memory_warning()
+        {
+            crate::desktop::post_to_main(Box::new(|cx| {
+                crate::builtins::image::idle::trim(0, cx);
+            }));
+            self.lock().emit_memory_warning()
+        }
     }
 
     pub fn request_reload(&self) {
