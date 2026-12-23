@@ -1,5 +1,9 @@
+use crate::builtins::textinput::editing::{
+    backspace_range, delete_range, next_word, previous_word, sanitized, EditKind, History,
+};
 use crate::node_view::RNNodeView;
 use crate::store::store_from;
+use crate::text::{next_grapheme, previous_grapheme, TextMap, TextRect};
 use gpui::{
     Bounds, Context, EntityInputHandler, Pixels, Point, TextInputConfiguration, UTF16Selection,
     Window,
@@ -7,153 +11,233 @@ use gpui::{
 use std::borrow::Cow;
 use std::ops::Range;
 
+/// Replaces `range` of the text, as one step of the undo history.
+fn edit(
+    this: &mut RNNodeView,
+    range: Range<usize>,
+    inserted: &str,
+    kind: EditKind,
+    window: &mut Window,
+    cx: &mut Context<RNNodeView>,
+) {
+    let input = this.input_mut();
+    if range.is_empty() && inserted.is_empty() {
+        return;
+    }
+    input.record_edit(kind);
+    let inserted = fit_insert(&input.text, &range, inserted, input.max_length);
+    input.text.replace_range(range.clone(), inserted);
+    let caret = range.start + inserted.len();
+    input.selection = caret..caret;
+    input.marked = None;
+    input.history.recorded(kind, caret);
+    this.sync_input_paragraph();
+    emit_change(this, window, cx);
+}
+
+/// Goes one step back in the undo history or, with `redo`, one on again.
+pub(crate) fn undo(
+    this: &mut RNNodeView,
+    redo: bool,
+    window: &mut Window,
+    cx: &mut Context<RNNodeView>,
+) {
+    let input = this.input_mut();
+    if !input.editable || input.marked.is_some() {
+        return;
+    }
+    if input
+        .history
+        .step(&mut input.text, &mut input.selection, redo)
+    {
+        this.sync_input_paragraph();
+        emit_change(this, window, cx);
+    }
+}
+
+fn submit(this: &mut RNNodeView, window: &mut Window, cx: &mut Context<RNNodeView>) {
+    if let Some(store) = store_from(cx) {
+        store.read(cx).host.dispatch_event(
+            this.tag,
+            "topSubmitEditing",
+            &serde_json::json!({
+                "text": this.input().text, "eventCount": this.input().event_count,
+            }),
+        );
+        if this.input().submit_behavior.blurs(this.input().multiline) {
+            window.blur(cx);
+        }
+    }
+}
+
+/// The offset a caret key goes to from `from`, or `None` for another key.
+fn caret_target(
+    this: &RNNodeView,
+    key: &str,
+    modifiers: &gpui::Modifiers,
+    from: usize,
+) -> Option<usize> {
+    let mac = cfg!(target_os = "macos");
+    let input = this.input();
+    let text = input.text.as_str();
+    let by_word = if mac {
+        modifiers.alt
+    } else {
+        modifiers.control
+    };
+    let to_edge = mac && modifiers.platform;
+    let rows = |by: isize| {
+        let Some(map) = input_map(this) else {
+            return from;
+        };
+        let x = input
+            .goal_x
+            .unwrap_or_else(|| map.caret(input.shown_offset(from)).x);
+        input.offset_in_text(text, map.index_rows_away(input.shown_offset(from), by, x))
+    };
+    let row = || {
+        input_map(this).map_or(0..text.len(), |map| {
+            let row = map.row_range(input.shown_offset(from));
+            input.offset_in_text(text, row.start)..input.offset_in_text(text, row.end)
+        })
+    };
+    let page = || ((viewport_height(this) / input_row_height(this)).floor() as isize - 1).max(1);
+    Some(match key {
+        "left" if to_edge => row().start,
+        "right" if to_edge => row().end,
+        // Word ends would show where the spaces of a password are.
+        "left" if by_word && input.secure_text => 0,
+        "right" if by_word && input.secure_text => text.len(),
+        "left" if by_word => previous_word(text, from),
+        "right" if by_word => next_word(text, from, cfg!(target_os = "windows")),
+        "left" => previous_grapheme(text, from),
+        "right" => next_grapheme(text, from),
+        "home" if mac || modifiers.control => 0,
+        "end" if mac || modifiers.control => text.len(),
+        "home" => row().start,
+        "end" => row().end,
+        "up" if to_edge || !input.multiline => 0,
+        "down" if to_edge || !input.multiline => text.len(),
+        "up" => rows(-1),
+        "down" => rows(1),
+        "pageup" if input.multiline => rows(-page()),
+        "pagedown" if input.multiline => rows(page()),
+        _ => return None,
+    })
+}
+
 pub(crate) fn handle_key(
     this: &mut RNNodeView,
-    key: &str,
-    extend_selection: bool,
+    keystroke: &gpui::Keystroke,
     window: &mut Window,
     cx: &mut Context<RNNodeView>,
 ) -> bool {
-    if !this.input().editable && !matches!(key, "left" | "right" | "home" | "end") {
+    let key = keystroke.key.as_str();
+    let modifiers = keystroke.modifiers;
+    let mac = cfg!(target_os = "macos");
+    // Alt with an arrow goes back and forward in the app on these platforms.
+    if !mac && modifiers.alt {
         return false;
     }
+    let editable = this.input().editable;
+    let primary = if mac {
+        modifiers.platform
+    } else {
+        modifiers.control
+    };
     match key {
-        "backspace" | "delete" => {
-            let mut range = selected_range(this);
-            if range.is_empty() {
-                if key == "backspace" {
-                    range.start = this.input().text[..range.start]
-                        .char_indices()
-                        .next_back()
-                        .map(|(index, _)| index)
-                        .unwrap_or(0);
-                } else if range.end < this.input().text.len() {
-                    range.end += this.input().text[range.end..]
-                        .chars()
-                        .next()
-                        .map(char::len_utf8)
-                        .unwrap_or(0);
-                }
-            }
-            if !range.is_empty() {
-                this.input_mut().text.replace_range(range.clone(), "");
-                this.input_mut().selection = range.start..range.start;
-                this.input_mut().selection_anchor = None;
-                this.input_mut().marked = None;
-                this.sync_input_paragraph();
-                emit_change(this, window, cx);
-            }
-            true
+        "z" if primary && editable => {
+            undo(this, modifiers.shift, window, cx);
+            return true;
         }
-        "enter" => {
+        "y" if !mac && primary && editable => {
+            undo(this, true, window, cx);
+            return true;
+        }
+        "backspace" | "delete" if editable => {
+            let selection = selected_range(this);
+            let text = &this.input().text;
+            let by_word = if mac {
+                modifiers.alt
+            } else {
+                modifiers.control
+            };
+            let range = if !selection.is_empty() {
+                selection
+            } else if by_word || (mac && modifiers.platform) {
+                let arrow = if key == "backspace" { "left" } else { "right" };
+                let at = selection.start;
+                let to = caret_target(this, arrow, &modifiers, at).unwrap_or(at);
+                at.min(to)..at.max(to)
+            } else if key == "backspace" {
+                backspace_range(text, selection)
+            } else {
+                delete_range(text, selection)
+            };
+            edit(this, range, "", EditKind::Delete, window, cx);
+            return true;
+        }
+        "enter" if editable => {
             if this
                 .input()
                 .submit_behavior
                 .inserts_newline(this.input().multiline)
             {
-                let max_length = this.input().max_length;
-                let input = this.input_mut();
-                replace_plain_text(
-                    &mut input.text,
-                    &mut input.selection,
-                    &mut input.marked,
-                    None,
-                    "\n",
-                    max_length,
-                );
-                this.sync_input_paragraph();
-                emit_change(this, window, cx);
-            } else if let Some(store) = store_from(cx) {
-                store.read(cx).host.dispatch_event(
-                    this.tag,
-                    "topSubmitEditing",
-                    &serde_json::json!({
-                        "text": this.input().text, "eventCount": this.input().event_count,
-                    }),
-                );
-                if this.input().submit_behavior.blurs(this.input().multiline) {
-                    window.blur(cx);
-                }
-            }
-            true
-        }
-        "left" | "right" | "home" | "end" => {
-            let text = this.input().text.clone();
-            let selection = selected_range(this);
-            let (anchor, focus) = if extend_selection {
-                let anchor = *this
-                    .input_mut()
-                    .selection_anchor
-                    .get_or_insert(selection.start);
-                let active = if selection.is_empty() {
-                    selection.end
-                } else if anchor == selection.start {
-                    selection.end
-                } else {
-                    selection.start
-                };
-                let next = match key {
-                    "left" => text[..active]
-                        .char_indices()
-                        .next_back()
-                        .map(|(index, _)| index)
-                        .unwrap_or(0),
-                    "right" => {
-                        active
-                            + text[active..]
-                                .chars()
-                                .next()
-                                .map(char::len_utf8)
-                                .unwrap_or(0)
-                    }
-                    "home" => text[..active]
-                        .rfind('\n')
-                        .map(|index| index + 1)
-                        .unwrap_or(0),
-                    "end" => active + text[active..].find('\n').unwrap_or(text.len() - active),
-                    _ => active,
-                };
-                (anchor, next)
-            } else if !selection.is_empty() {
-                this.input_mut().selection_anchor = None;
-                let cursor = if key == "left" || key == "home" {
-                    selection.start
-                } else {
-                    selection.end
-                };
-                (cursor, cursor)
+                let range = selected_range(this);
+                edit(this, range, "\n", EditKind::Other, window, cx);
             } else {
-                this.input_mut().selection_anchor = None;
-                let cursor = selection.end;
-                let next = match key {
-                    "left" => text[..cursor]
-                        .char_indices()
-                        .next_back()
-                        .map(|(index, _)| index)
-                        .unwrap_or(0),
-                    "right" => {
-                        cursor
-                            + text[cursor..]
-                                .chars()
-                                .next()
-                                .map(char::len_utf8)
-                                .unwrap_or(0)
-                    }
-                    "home" => text[..cursor]
-                        .rfind('\n')
-                        .map(|index| index + 1)
-                        .unwrap_or(0),
-                    "end" => cursor + text[cursor..].find('\n').unwrap_or(text.len() - cursor),
-                    _ => cursor,
-                };
-                (next, next)
-            };
-            this.input_mut().selection = anchor.min(focus)..anchor.max(focus);
-            this.input_mut().marked = None;
-            emit_selection(this, window, cx);
-            true
+                submit(this, window, cx);
+            }
+            return true;
         }
-        _ => false,
+        _ => {}
+    }
+
+    let selection = selected_range(this);
+    let caret = caret_offset(this);
+    // An arrow without Shift leaves a selection at the side it points to.
+    let collapses = !modifiers.shift && !selection.is_empty() && !primary && !modifiers.alt;
+    let target = match key {
+        "left" if collapses => Some(selection.start),
+        "right" if collapses => Some(selection.end),
+        _ => caret_target(this, key, &modifiers, caret),
+    };
+    let Some(target) = target else {
+        return false;
+    };
+    let vertical = matches!(key, "up" | "down" | "pageup" | "pagedown") && this.input().multiline;
+    let goal_x = vertical
+        .then(|| {
+            this.input().goal_x.or_else(|| {
+                input_map(this).map(|map| map.caret(this.input().shown_offset(caret)).x)
+            })
+        })
+        .flatten();
+    let input = this.input_mut();
+    if modifiers.shift {
+        let anchor = if selection.is_empty() || caret == selection.end {
+            selection.start
+        } else {
+            selection.end
+        };
+        input.selection_anchor = Some(anchor);
+        input.selection = anchor.min(target)..anchor.max(target);
+    } else {
+        input.selection_anchor = None;
+        input.selection = target..target;
+    }
+    emit_selection(this, window, cx);
+    this.input_mut().goal_x = goal_x;
+    true
+}
+
+/// The end of the selection the caret is at: the one away from the anchor.
+pub(crate) fn caret_offset(this: &RNNodeView) -> usize {
+    let selection = selected_range(this);
+    if this.input().selection_anchor == Some(selection.end) {
+        selection.start
+    } else {
+        selection.end
     }
 }
 
@@ -253,6 +337,38 @@ pub(crate) fn show_text_menu(
     true
 }
 
+fn offset_at_point(
+    this: &mut RNNodeView,
+    point: Point<Pixels>,
+    window: &mut Window,
+    cx: &mut Context<RNNodeView>,
+) -> usize {
+    this.character_index_for_point(point, window, cx)
+        .map(|index| byte_at_utf16(&this.input().text, index))
+        .unwrap_or(this.input().text.len())
+}
+
+/// A double click takes a word, a triple click the line, both all of a password.
+pub(crate) fn select_around_point(
+    this: &mut RNNodeView,
+    point: Point<Pixels>,
+    click_count: usize,
+    window: &mut Window,
+    cx: &mut Context<RNNodeView>,
+) {
+    let index = offset_at_point(this, point, window, cx);
+    let input = this.input_mut();
+    input.selection = if input.secure_text {
+        0..input.text.len()
+    } else if click_count == 2 {
+        crate::text::word_around(&input.text, index)
+    } else {
+        crate::text::line_around(&input.text, index)
+    };
+    input.selection_anchor = None;
+    emit_selection(this, window, cx);
+}
+
 pub(crate) fn select_at_point(
     this: &mut RNNodeView,
     point: Point<Pixels>,
@@ -263,14 +379,11 @@ pub(crate) fn select_at_point(
     if this.component != "TextInput" {
         return;
     }
-    let index = this
-        .character_index_for_point(point, window, cx)
-        .map(|index| byte_at_utf16(&this.input().text, index))
-        .unwrap_or(this.input().text.len());
+    let index = offset_at_point(this, point, window, cx);
     let anchor = if extend {
         this.input()
             .selection_anchor
-            .unwrap_or(this.input().selection.start)
+            .unwrap_or_else(|| selected_range(this).start)
     } else {
         index
     };
@@ -320,12 +433,7 @@ pub(crate) fn cut_selection(
         return false;
     }
     let range = selected_range(this);
-    this.input_mut().text.replace_range(range.clone(), "");
-    this.input_mut().selection = range.start..range.start;
-    this.input_mut().selection_anchor = None;
-    this.input_mut().marked = None;
-    this.sync_input_paragraph();
-    emit_change(this, window, cx);
+    edit(this, range, "", EditKind::Other, window, cx);
     true
 }
 
@@ -340,21 +448,12 @@ pub(crate) fn paste_clipboard(
     let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
         return false;
     };
+    let text = sanitized(&text, this.input().multiline);
     if text.is_empty() {
         return false;
     }
-    let max_length = this.input().max_length;
-    let input = this.input_mut();
-    replace_plain_text(
-        &mut input.text,
-        &mut input.selection,
-        &mut input.marked,
-        None,
-        &text,
-        max_length,
-    );
-    this.sync_input_paragraph();
-    emit_change(this, window, cx);
+    let range = selected_range(this);
+    edit(this, range, &text, EditKind::Other, window, cx);
     true
 }
 
@@ -455,13 +554,26 @@ fn fit_insert<'a>(
     let kept =
         utf16_at_byte(text, range.start) + text[range.end.min(text.len())..].encode_utf16().count();
     let mut room = max_length.saturating_sub(kept);
-    for (byte, ch) in inserted.char_indices() {
-        if ch.len_utf16() > room {
-            return &inserted[..byte];
+    let mut end = 0;
+    while end < inserted.len() {
+        let next = next_grapheme(inserted, end);
+        let units = inserted[end..next].encode_utf16().count();
+        if units > room {
+            break;
         }
-        room -= ch.len_utf16();
+        room -= units;
+        end = next;
     }
-    inserted
+    &inserted[..end]
+}
+
+/// Text the platform inserts: a line break in the middle of it does not submit.
+fn sanitized_input(text: &str, multiline: bool) -> Cow<'_, str> {
+    if text.contains(['\n', '\r']) {
+        Cow::Owned(sanitized(text, multiline))
+    } else {
+        Cow::Borrowed(text)
+    }
 }
 
 fn replace_plain_text(
@@ -480,6 +592,7 @@ fn replace_plain_text(
     *marked = None;
 }
 
+/// `maxLength` does not hold composed text back: it is cut once it is final.
 fn replace_marked_text(
     text: &mut String,
     selection: &mut Range<usize>,
@@ -487,10 +600,8 @@ fn replace_marked_text(
     range_utf16: Option<Range<usize>>,
     inserted: &str,
     selected_range_utf16: Option<Range<usize>>,
-    max_length: usize,
 ) {
     let range = replacement_range(text, selection, marked, range_utf16);
-    let inserted = fit_insert(text, &range, inserted, max_length);
     text.replace_range(range.clone(), inserted);
     let composing = range.start..range.start + inserted.len();
     *marked = (!inserted.is_empty()).then_some(composing.clone());
@@ -519,9 +630,10 @@ fn clear_text_state(
 fn emit_change(this: &mut RNNodeView, window: &mut Window, cx: &mut Context<RNNodeView>) {
     this.input_mut().event_count += 1;
     this.input_mut().selection_anchor = None;
+    this.input_mut().goal_x = None;
     this.input_mut().held_text = None;
     let scrolled_from = this.input().scroll_y;
-    keep_caret_visible(this, window);
+    keep_caret_visible(this);
     let text = this.input().text.clone();
     let selection = utf16_range(&text, selected_range(this));
     if let Some(store) = store_from(cx) {
@@ -544,14 +656,36 @@ fn emit_change(this: &mut RNNodeView, window: &mut Window, cx: &mut Context<RNNo
         }
         store.read(cx).frame_hook.arm(window);
     }
-    emit_content_size(this, window, cx);
+    emit_content_size(this, cx);
     this.reset_text_input_caret(cx);
     cx.notify();
 }
 
+/// Makes the text composed so far final, after a click or once the input loses
+/// the focus.
+pub(crate) fn leave_composition(
+    this: &mut RNNodeView,
+    window: &mut Window,
+    cx: &mut Context<RNNodeView>,
+) {
+    if this.input().marked.is_none() {
+        return;
+    }
+    this.input_mut().end_composition();
+    this.sync_input_paragraph();
+    // gpui ends the platform's composition on a click everywhere else.
+    #[cfg(target_os = "windows")]
+    crate::desktop::platform_window::cancel_composition(window, cx);
+    #[cfg(not(target_os = "windows"))]
+    let _ = (window, cx);
+}
+
 fn emit_selection(this: &mut RNNodeView, window: &mut Window, cx: &mut Context<RNNodeView>) {
+    // The input method takes the composed text as final once the caret moves.
+    leave_composition(this, window, cx);
+    this.input_mut().goal_x = None;
     let scrolled_from = this.input().scroll_y;
-    keep_caret_visible(this, window);
+    keep_caret_visible(this);
     let selection = utf16_range(&this.input().text, selected_range(this));
     if let Some(store) = store_from(cx) {
         let host = store.read(cx).host.clone();
@@ -569,18 +703,58 @@ fn emit_selection(this: &mut RNNodeView, window: &mut Window, cx: &mut Context<R
     cx.notify();
 }
 
-/// The height of one line in the input's own units, as the caret and the
-/// selection use it.
-pub(crate) fn input_line_height(this: &RNNodeView) -> f32 {
-    let fragment = this
-        .paragraph
-        .as_ref()
-        .and_then(|paragraph| paragraph.fragments.first());
-    match fragment {
-        Some(fragment) if fragment.line_height > 0.0 => fragment.line_height,
-        Some(fragment) => fragment.font_size.max(14.0) * 1.2,
-        None => 14.0 * 1.2,
+/// The input's text as it is painted, in the input's own units.
+pub(crate) fn input_map(this: &RNNodeView) -> Option<TextMap> {
+    let mut paragraph = this.paragraph.clone().unwrap_or_default();
+    if paragraph.fragments.is_empty() {
+        paragraph.fragments.push(Default::default());
     }
+    paragraph.fragments.truncate(1);
+    paragraph.fragments[0].text = this.input().shown_text().into_owned();
+    paragraph.max_lines = 0;
+    paragraph.ellipsize = 0;
+    let viewport = viewport_width(this);
+    if this.input().multiline {
+        return TextMap::new(&paragraph, viewport);
+    }
+    let map = TextMap::new(&paragraph, f32::MAX)?;
+    TextMap::new(&paragraph, single_line_width(&map, viewport))
+}
+
+/// The width a single-line input's text is laid out in: its viewport, or more
+/// when the text and the caret after it need that.
+pub(crate) fn single_line_width(map: &TextMap, viewport: f32) -> f32 {
+    viewport.max(map.width() + 2.0)
+}
+
+/// The height of the row the caret is in.
+pub(crate) fn input_row_height(this: &RNNodeView) -> f32 {
+    input_map(this).map_or(14.0 * 1.2, |map| {
+        map.caret(this.input().shown_offset(caret_offset(this)))
+            .height
+    })
+}
+
+/// The rectangle of a caret in front of `offset`, from the top left corner of
+/// the input's content box.
+fn caret_rect(this: &RNNodeView, map: &TextMap, offset: usize) -> TextRect {
+    let input = this.input();
+    let mut rect = map.caret(input.shown_offset(offset));
+    rect.x -= input.scroll_x;
+    rect.y += text_top(this, map);
+    rect
+}
+
+/// Where the text starts below the top of the content box.
+pub(crate) fn text_top(this: &RNNodeView, map: &TextMap) -> f32 {
+    if this.input().multiline {
+        return -this.input().scroll_y;
+    }
+    ((viewport_height(this) - map.height()) / 2.0).max(0.0)
+}
+
+fn viewport_width(this: &RNNodeView) -> f32 {
+    (this.frame.w - this.view.content_insets.left - this.view.content_insets.right).max(0.0)
 }
 
 fn viewport_height(this: &RNNodeView) -> f32 {
@@ -588,7 +762,7 @@ fn viewport_height(this: &RNNodeView) -> f32 {
 }
 
 fn multiline_content_height(this: &RNNodeView) -> f32 {
-    this.input().text.split('\n').count().max(1) as f32 * input_line_height(this)
+    input_map(this).map_or(0.0, |map| map.height())
 }
 
 pub(crate) fn max_scroll_y(this: &RNNodeView) -> f32 {
@@ -624,21 +798,16 @@ pub(crate) fn scroll_input_to(this: &mut RNNodeView, y: f32, cx: &mut Context<RN
 
 /// Reports the content size to `onContentSizeChange` when it differs from the
 /// last report.
-fn emit_content_size(this: &mut RNNodeView, window: &mut Window, cx: &mut Context<RNNodeView>) {
+fn emit_content_size(this: &mut RNNodeView, cx: &mut Context<RNNodeView>) {
+    let Some(map) = input_map(this) else {
+        return;
+    };
     let width = if this.input().multiline {
-        (this.frame.w - this.view.content_insets.left - this.view.content_insets.right).max(0.0)
+        viewport_width(this)
     } else {
-        this.paragraph.as_ref().map_or(0.0, |paragraph| {
-            let shown = this.input().shown_text();
-            let line = shown.split('\n').next().unwrap_or_default();
-            crate::text::input_caret_x(window.text_system(), paragraph, line, line.len())
-        })
+        map.width()
     };
-    let height = if this.input().multiline {
-        multiline_content_height(this)
-    } else {
-        input_line_height(this)
-    };
+    let height = map.height();
     if this.input().content_size == (width, height) {
         return;
     }
@@ -667,53 +836,39 @@ pub(crate) fn settle_replaced_text(
         .as_ref()
         .is_some_and(|handle| handle.is_focused(window))
     {
-        keep_caret_visible(this, window);
+        keep_caret_visible(this);
     } else {
         this.input_mut().scroll_x = 0.0;
         this.input_mut().scroll_y = 0.0;
     }
     cx.defer_in(window, |this, window, cx| {
-        emit_content_size(this, window, cx);
+        emit_content_size(this, cx);
         if let Some(store) = store_from(cx) {
             store.read(cx).frame_hook.arm(window);
         }
     });
 }
 
-pub(crate) fn keep_caret_visible(this: &mut RNNodeView, window: &mut Window) {
-    if this.input().multiline {
-        this.input_mut().scroll_x = 0.0;
-        let line_height = input_line_height(this);
-        let end = this.input().selection.end.min(this.input().text.len());
-        let line = this.input().text[..end].matches('\n').count() as f32;
-        let (top, bottom) = (line * line_height, (line + 1.0) * line_height);
-        let height = viewport_height(this);
-        let mut offset = this.input().scroll_y;
-        if top < offset {
-            offset = top;
-        } else if bottom > offset + height {
-            offset = bottom - height;
-        }
-        this.input_mut().scroll_y = offset.clamp(0.0, max_scroll_y(this));
-        return;
-    }
-    let Some(paragraph) = this.paragraph.as_ref() else {
-        this.input_mut().scroll_x = 0.0;
+pub(crate) fn keep_caret_visible(this: &mut RNNodeView) {
+    let Some(map) = input_map(this) else {
         return;
     };
-    if paragraph.fragments.is_empty() {
+    let caret = map.caret(this.input().shown_offset(caret_offset(this)));
+    if this.input().multiline {
+        let viewport = viewport_height(this);
+        let max = (map.height() - viewport).max(0.0);
+        let mut offset = this.input().scroll_y;
+        if caret.y < offset {
+            offset = caret.y;
+        } else if caret.y + caret.height > offset + viewport {
+            offset = caret.y + caret.height - viewport;
+        }
         this.input_mut().scroll_x = 0.0;
-        return;
+        this.input_mut().scroll_y = offset.clamp(0.0, max);
+    } else {
+        this.input_mut().scroll_x =
+            input_scroll_offset(this.input().scroll_x, caret.x, viewport_width(this));
     }
-    let end = this.input().selection.end.min(this.input().text.len());
-    let line_start = this.input().text[..end]
-        .rfind('\n')
-        .map_or(0, |index| index + 1);
-    let line = this.input().shown(&this.input().text[line_start..end]);
-    let caret_x = crate::text::input_caret_x(window.text_system(), paragraph, &line, line.len());
-    let viewport =
-        (this.frame.w - this.view.content_insets.left - this.view.content_insets.right).max(0.0);
-    this.input_mut().scroll_x = input_scroll_offset(this.input().scroll_x, caret_x, viewport);
 }
 
 fn input_scroll_offset(current: f32, caret_x: f32, viewport: f32) -> f32 {
@@ -798,30 +953,31 @@ impl EntityInputHandler for RNNodeView {
         if !self.input().editable {
             return;
         }
-        if !self.input().multiline && (text.contains('\n') || text.contains('\r')) {
-            if let Some(store) = store_from(cx) {
-                let host = store.read(cx).host.clone();
-                host.dispatch_event(
-                    self.tag,
-                    "topSubmitEditing",
-                    &serde_json::json!({
-                        "text": self.input().text,
-                        "eventCount": self.input().event_count,
-                    }),
-                );
-            }
+        // An input method reports the end of a composition this way, also of one
+        // the input has already made final.
+        if text.is_empty() && range_utf16.is_none() && self.input().marked.is_none() {
             return;
         }
+        if !self.input().multiline && matches!(text, "\n" | "\r" | "\r\n") {
+            submit(self, window, cx);
+            return;
+        }
+        let text = sanitized_input(text, self.input().multiline);
         let max_length = self.input().max_length;
         let input = self.input_mut();
+        if input.marked.is_none() {
+            input.record_edit(EditKind::Type);
+        }
         replace_plain_text(
             &mut input.text,
             &mut input.selection,
             &mut input.marked,
             range_utf16,
-            text,
+            &text,
             max_length,
         );
+        let caret = input.selection.end;
+        input.history.recorded(EditKind::Type, caret);
         self.sync_input_paragraph();
         emit_change(self, window, cx);
     }
@@ -837,8 +993,10 @@ impl EntityInputHandler for RNNodeView {
         if !self.input().editable {
             return;
         }
-        let max_length = self.input().max_length;
         let input = self.input_mut();
+        if input.marked.is_none() {
+            input.record_edit(EditKind::Other);
+        }
         replace_marked_text(
             &mut input.text,
             &mut input.selection,
@@ -846,7 +1004,6 @@ impl EntityInputHandler for RNNodeView {
             range_utf16,
             new_text,
             new_selected_range_utf16,
-            max_length,
         );
         self.sync_input_paragraph();
         emit_change(self, window, cx);
@@ -857,86 +1014,48 @@ impl EntityInputHandler for RNNodeView {
         range_utf16: Range<usize>,
         element_bounds: Bounds<Pixels>,
         _window: &mut Window,
-        _cx: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        let _ = range_utf16;
-        Some(element_bounds)
+        let map = input_map(self)?;
+        let range = byte_range(&self.input().text, range_utf16);
+        let start = caret_rect(self, &map, range.start);
+        let end = caret_rect(self, &map, range.end);
+        let (scale_x, scale_y) = self.cumulative_scale(cx);
+        // The input method asks about one row at a time; a range that goes on
+        // past it is answered with the part in its first row.
+        let width = if end.y == start.y {
+            (end.x - start.x).max(0.0)
+        } else {
+            (viewport_width(self) - start.x).max(0.0)
+        };
+        let insets = self.view.content_insets;
+        Some(Bounds {
+            origin: element_bounds.origin
+                + gpui::point(
+                    gpui::px((insets.left + start.x) * scale_x),
+                    gpui::px((insets.top + start.y) * scale_y),
+                ),
+            size: gpui::size(gpui::px(width * scale_x), gpui::px(start.height * scale_y)),
+        })
     }
 
     fn character_index_for_point(
         &mut self,
         point: Point<Pixels>,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<usize> {
         let origin = self.absolute_origin(cx);
         let (scale_x, scale_y) = self.cumulative_scale(cx);
-        let font_size = self
-            .paragraph
-            .as_ref()
-            .and_then(|paragraph| paragraph.fragments.first())
-            .map(|fragment| fragment.font_size.max(14.0))
-            .unwrap_or(14.0);
-        let line_height = self
-            .paragraph
-            .as_ref()
-            .and_then(|paragraph| paragraph.fragments.first())
-            .map(|fragment| {
-                if fragment.line_height > 0.0 {
-                    fragment.line_height
-                } else {
-                    font_size * 1.2
-                }
-            })
-            .unwrap_or(font_size * 1.2);
-        let local_x = (f32::from(point.x - origin.x) / scale_x.max(0.0001)
-            - self.view.content_insets.left)
-            .max(0.0);
-        let local_x = if self.input().multiline {
-            local_x
-        } else {
-            local_x + self.input().scroll_x
-        };
-        let local_y = (f32::from(point.y - origin.y) / scale_y.max(0.0001)
-            - self.view.content_insets.top)
-            .max(0.0);
-        let local_y = if self.input().multiline {
-            local_y + self.input().scroll_y
-        } else {
-            local_y
-        };
-        let target_line = if self.input().multiline {
-            (local_y / line_height.max(1.0)).floor() as usize
-        } else {
-            0
-        };
-        let mut byte_start = 0;
-        let mut line_text = self.input().text.as_str();
-        if self.input().multiline {
-            for (index, line) in self.input().text.split_inclusive('\n').enumerate() {
-                if index == target_line {
-                    line_text = line.trim_end_matches('\n');
-                    break;
-                }
-                byte_start += line.len();
-                line_text = "";
-            }
-        }
-        let byte_in_line = self
-            .paragraph
-            .as_ref()
-            .map(|paragraph| {
-                let shown = self.input().shown(line_text);
-                let index = crate::text::input_index_for_x(
-                    window.text_system(),
-                    paragraph,
-                    &shown,
-                    local_x,
-                );
-                self.input().offset_in_text(line_text, index)
-            })
-            .unwrap_or(line_text.len());
-        Some(utf16_at_byte(&self.input().text, byte_start + byte_in_line))
+        let map = input_map(self)?;
+        let insets = self.view.content_insets;
+        let x = f32::from(point.x - origin.x) / scale_x.max(0.0001) - insets.left
+            + self.input().scroll_x;
+        let y =
+            f32::from(point.y - origin.y) / scale_y.max(0.0001) - insets.top - text_top(self, &map);
+        let text = &self.input().text;
+        let offset = self.input().offset_in_text(text, map.index_at(x, y));
+        Some(utf16_at_byte(text, offset))
     }
 
     fn set_selected_text_range(
@@ -1033,15 +1152,7 @@ mod tests {
         let mut selection = 3..3;
         let mut marked = None;
 
-        replace_marked_text(
-            &mut text,
-            &mut selection,
-            &mut marked,
-            None,
-            "k",
-            None,
-            usize::MAX,
-        );
+        replace_marked_text(&mut text, &mut selection, &mut marked, None, "k", None);
         assert_eq!(text, "Hi k");
         assert_eq!(marked, Some(3..4));
 
@@ -1052,7 +1163,6 @@ mod tests {
             None,
             "か",
             Some(1..1),
-            usize::MAX,
         );
         assert_eq!(text, "Hi か");
         assert_eq!(marked, Some(3..6));
@@ -1171,6 +1281,9 @@ pub(crate) struct TextInputState {
     pub(crate) held_text: Option<String>,
     /// JS replaced the text since the last frame.
     pub(crate) text_replaced: bool,
+    /// The x Up and Down keep while they cross shorter rows.
+    pub(crate) goal_x: Option<f32>,
+    pub(crate) history: History,
 }
 
 impl TextInputState {
@@ -1201,7 +1314,16 @@ impl TextInputState {
         caret_visible: false,
         held_text: None,
         text_replaced: false,
+        goal_x: None,
+        history: History::EMPTY,
     };
+
+    /// Called before the text changes. A password leaves no copies behind.
+    fn record_edit(&mut self, kind: EditKind) {
+        if !self.secure_text {
+            self.history.record(&self.text, &self.selection, kind);
+        }
+    }
 
     /// `text`, a part of the input's text, as it is drawn: a secure input shows
     /// a bullet for each character and keeps the line breaks.
@@ -1247,7 +1369,12 @@ impl TextInputState {
 
     /// Keeps the text composed so far and forgets that it was being composed.
     pub(crate) fn end_composition(&mut self) {
-        self.marked = None;
+        if let Some(marked) = self.marked.take() {
+            let composed = self.text[marked.clone()].to_owned();
+            let kept = fit_insert(&self.text, &marked, &composed, self.max_length).len();
+            self.text.replace_range(marked.start + kept..marked.end, "");
+            self.selection = reconcile_selection(&self.text, self.selection.clone(), None, false);
+        }
         if let Some(text) = self.held_text.take() {
             self.replace_text(text);
         }

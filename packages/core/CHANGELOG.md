@@ -12,6 +12,10 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - A read-only `TextInput` shows its selection.
 - Close in the application menu, and its shortcut, ask the window the way its close button does: a `closeRequested` listener can keep it open. They closed it without asking, losing unsaved work.
 - On Windows an app starts from a folder whose name is not in the system code page, such as the profile folder of a user called Jürgen or 李: the C++ side reads file paths as UTF-8.
+- `TextInput` edits the way each platform's own fields do: Undo and Redo, moving, selecting and deleting by word and to the ends of the line, Up, Down, Page Up and Page Down over wrapped rows, Shift + click, a double click for a word and a triple click for a line. The arrows, Backspace and Delete take a whole emoji, flag or accented letter instead of a part of it.
+- The caret, the selection and an input method's candidate window follow the drawn text in a multiline `TextInput`, over wrapped rows and blank lines. Text being composed is underlined.
+- A blank line in `Text` and `TextInput` is as tall as the others.
+- A line break pasted into a single-line `TextInput` becomes a space.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

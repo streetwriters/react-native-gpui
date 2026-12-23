@@ -4,8 +4,6 @@
 //! One node holds the selection at a time. Starting a selection elsewhere, or
 //! pressing anything that is not selectable text, clears the previous one.
 
-use std::ops::Range;
-
 use gpui::{Context, Pixels, Point, Window};
 
 use crate::node_view::RNNodeView;
@@ -32,46 +30,6 @@ fn index_at(node: &RNNodeView, point: Point<Pixels>, cx: &gpui::App) -> Option<u
     let x = f32::from(point.x - origin.x) / scale_x.max(0.0001) - node.view.content_insets.left;
     let y = f32::from(point.y - origin.y) / scale_y.max(0.0001) - node.view.content_insets.top;
     crate::text::text_index_at(paragraph, content_width(node), x.max(0.0), y.max(0.0))
-}
-
-fn class(ch: char) -> u8 {
-    if ch.is_alphanumeric() || ch == '_' {
-        0
-    } else if ch.is_whitespace() {
-        1
-    } else {
-        2
-    }
-}
-
-/// The run of same-class characters around `index`.
-fn word_range(text: &str, index: usize) -> Range<usize> {
-    let index = index.min(text.len());
-    let before = text[..index].chars().next_back();
-    let after = text[index..].chars().next();
-    let Some(anchor) = after.or(before) else {
-        return index..index;
-    };
-    let kind = class(anchor);
-    let start = text[..index]
-        .char_indices()
-        .rev()
-        .take_while(|(_, ch)| class(*ch) == kind)
-        .last()
-        .map_or(index, |(at, _)| at);
-    let end = text[index..]
-        .char_indices()
-        .find(|(_, ch)| class(*ch) != kind)
-        .map_or(text.len(), |(at, _)| index + at);
-    start..end
-}
-
-/// The hard line around `index`, without its newline.
-fn line_range(text: &str, index: usize) -> Range<usize> {
-    let index = index.min(text.len());
-    let start = text[..index].rfind('\n').map_or(0, |at| at + 1);
-    let end = text[index..].find('\n').map_or(text.len(), |at| index + at);
-    start..end
 }
 
 fn claim(node: &mut RNNodeView, cx: &mut Context<RNNodeView>) {
@@ -116,11 +74,11 @@ pub(crate) fn begin(
             node.text_selection_anchor = Some(index);
         }
         2 => {
-            node.text_selection = word_range(&text, index);
+            node.text_selection = crate::text::word_around(&text, index);
             node.text_selection_anchor = None;
         }
         _ => {
-            node.text_selection = line_range(&text, index);
+            node.text_selection = crate::text::line_around(&text, index);
             node.text_selection_anchor = None;
         }
     }
@@ -277,20 +235,20 @@ pub(crate) fn show_menu(
 
 #[cfg(test)]
 mod tests {
-    use super::{line_range, word_range};
+    use crate::text::{line_around, word_around};
 
     #[test]
     fn a_word_is_the_run_of_its_own_kind_around_the_index() {
-        assert_eq!(word_range("hello big world", 7), 6..9);
-        assert_eq!(word_range("hello, world", 5), 5..6);
-        assert_eq!(word_range("hello  world", 6), 5..7);
-        assert_eq!(word_range("", 0), 0..0);
+        assert_eq!(word_around("hello big world", 7), 6..9);
+        assert_eq!(word_around("hello, world", 5), 5..6);
+        assert_eq!(word_around("hello  world", 6), 5..7);
+        assert_eq!(word_around("", 0), 0..0);
     }
 
     #[test]
     fn a_line_stops_at_the_newlines() {
-        assert_eq!(line_range("one\ntwo\nthree", 5), 4..7);
-        assert_eq!(line_range("one\ntwo", 0), 0..3);
-        assert_eq!(line_range("one\ntwo", 7), 4..7);
+        assert_eq!(line_around("one\ntwo\nthree", 5), 4..7);
+        assert_eq!(line_around("one\ntwo", 0), 0..3);
+        assert_eq!(line_around("one\ntwo", 7), 4..7);
     }
 }

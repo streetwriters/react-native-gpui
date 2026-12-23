@@ -36,7 +36,7 @@ Check these at run time with [`capabilities()`](desktop#capabilities) instead of
 ## Known limitations
 
 - **Linux windowing.** Who draws the title bar, where the caption buttons go, the window's corners and shadow, and what an app may place or raise differ between GNOME, KDE, X11 and Wayland. The app follows the desktop where it can; see [Windowing on Linux](desktop-windows#windowing-on-linux). It has been checked on GNOME 46 (Ubuntu 24.04) and the GNOME of Ubuntu 26.04, on KDE Plasma, on Wayland, and on X11 with Openbox and Xfce.
-- **IME.** Text composition with an input method has not been tested.
+- **IME.** Text composition with an input method is covered by automated tests that drive the composition themselves. It has not been checked with an input method of each platform.
 - **Screen readers.** VoiceOver on macOS is the supported path. Accessibility on Windows and Linux has not been validated.
 - **Offscreen effects.** A view with `opacity` below 1, a `blur` or `dropShadow` filter, a `mixBlendMode` or `isolation` is painted into a picture of its own. The picture is as large as the part of the view that is inside the window, so a blur does not take in content outside it. A scroll view that holds such a view does not cache its content between scroll frames, so it repaints on each one. Native surfaces are not part of the picture. See [`filter`](view-style-props#differences) and [`mixBlendMode`](view-style-props#differences).
 - **3D transforms.** `perspective`, `rotateX` and `rotateY` are drawn flat. See [Transforms](https://reactnative.dev/docs/0.87/transforms).
@@ -77,7 +77,7 @@ Every React Native 0.87 component and API is listed. "Supported" means it behave
 | StatusBar                                                                  | Partial   | Desktop windows have no status bar: it renders nothing.           |
 | [Switch](switch)                                                           | Supported | Drawn in the style of each operating system.                      |
 | [Text](text)                                                               | Supported | `fontVariationSettings` is not in React Native 0.87.              |
-| [TextInput](textinput)                                                     | Partial   | IME composition is untested.                                      |
+| [TextInput](textinput)                                                     | Partial   | IME composition is not checked with real input methods.           |
 | [TouchableHighlight](https://reactnative.dev/docs/0.87/touchablehighlight) | Supported |                                                                   |
 | [TouchableOpacity](https://reactnative.dev/docs/0.87/touchableopacity)     | Supported |                                                                   |
 | [TouchableWithoutFeedback](touchablewithoutfeedback)                       | Supported |                                                                   |

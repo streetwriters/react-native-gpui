@@ -298,7 +298,7 @@ test.skipIf(process.platform !== 'win32')(
 test('pointer buttons, click count and modifier keys use the focused input', async () => {
   await launch('E2EProbesFixture');
   const input = app.getByTestId('e2e-text-input');
-  await input.type('Café 👋');
+  await input.type('Café');
   await input.doubleClick();
   const match = (await input.all())[0];
   expect(
@@ -307,7 +307,7 @@ test('pointer buttons, click count and modifier keys use the focused input', asy
         selection: { start: number; end: number };
       }
     ).selection,
-  ).toEqual({ start: 0, end: 'Café 👋'.length });
+  ).toEqual({ start: 0, end: 'Café'.length });
   await input.press('mod-a');
   await input.press('backspace');
   await desktopExpect(input).toHaveValue('');

@@ -1466,8 +1466,9 @@ fn perform_edit(cx: &mut App, kind: &str, handle: Option<gpui::AnyWindowHandle>)
                 "selectAll" => {
                     crate::builtins::textinput::input::select_all(node, window, cx);
                 }
-                // TODO: undo/redo need an edit history in the GPUI text input. The
-                // item is present so an app can handle the press itself.
+                "undo" | "redo" => {
+                    crate::builtins::textinput::input::undo(node, kind == "redo", window, cx);
+                }
                 _ => {}
             });
             if debug {

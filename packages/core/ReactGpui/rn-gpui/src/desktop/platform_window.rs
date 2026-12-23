@@ -231,6 +231,32 @@ mod imp {
     const UNSUPPORTED_MIN_MAX: &str =
         "a runtime minimum/maximum size needs a WM_GETMINMAXINFO handler in GPUI's window procedure";
 
+    /// Drops the input method's composition without a last word from it.
+    pub fn cancel_composition(window: &Window, cx: &mut gpui::App) {
+        use windows_sys::Win32::UI::Input::Ime::{
+            ImmGetContext, ImmNotifyIME, ImmReleaseContext, CPS_CANCEL, NI_COMPOSITIONSTR,
+        };
+        let Ok(hwnd) = hwnd(window) else {
+            return;
+        };
+        let hwnd = hwnd as isize;
+        // The input method answers with window messages before the call returns,
+        // so it is made with no update of the app under way.
+        cx.spawn(async move |_| {
+            let hwnd = hwnd as HWND;
+            // SAFETY: called on the window's own thread; a window that is gone
+            // has no context.
+            unsafe {
+                let context = ImmGetContext(hwnd);
+                if !context.is_null() {
+                    ImmNotifyIME(context, NI_COMPOSITIONSTR, CPS_CANCEL, 0);
+                    ImmReleaseContext(hwnd, context);
+                }
+            }
+        })
+        .detach();
+    }
+
     fn hwnd(window: &Window) -> Result<HWND, String> {
         let handle = HasWindowHandle::window_handle(window)
             .map_err(|error| format!("no platform window handle: {error}"))?;

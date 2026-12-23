@@ -1189,8 +1189,7 @@ impl RNNodeView {
                 .push(cx.on_blur(&handle, window, move |this, window, cx| {
                     if is_text_input {
                         this.stop_caret_blink();
-                        this.input_mut().end_composition();
-                        this.sync_input_paragraph();
+                        crate::builtins::textinput::input::leave_composition(this, window, cx);
                         cx.notify();
                     }
                     if is_text_input {
@@ -3939,8 +3938,7 @@ impl Render for RNNodeView {
                     if this.component == "TextInput"
                         && crate::builtins::textinput::input::handle_key(
                             this,
-                            &event.keystroke.key,
-                            event.keystroke.modifiers.shift,
+                            &event.keystroke,
                             window,
                             cx,
                         )
@@ -4342,7 +4340,6 @@ impl Render for RNNodeView {
                     &scaled_paragraph,
                     (scale_x, scale_y),
                     frame,
-                    window,
                 );
             } else {
                 let prepared = self.prepared_paragraph.as_ref().filter(|_| {
@@ -4642,7 +4639,7 @@ impl Render for RNNodeView {
             }
             if self.component == "TextInput" && !self.input().multiline {
                 element = element.on_scroll(cx.listener(
-                    |this, event: &gpui::ScrollEvent, window, cx| {
+                    |this, event: &gpui::ScrollEvent, _window, cx| {
                         let delta = match &event.delta {
                             gpui::ScrollDelta::Pixels(delta) => {
                                 let x = f32::from(delta.x);
@@ -4664,20 +4661,8 @@ impl Render for RNNodeView {
                             - this.view.content_insets.left
                             - this.view.content_insets.right)
                             .max(0.0);
-                        let natural_width = this
-                            .paragraph
-                            .as_ref()
-                            .map(|paragraph| {
-                                let shown = this.input().shown_text();
-                                let line = shown.split('\n').next().unwrap_or_default();
-                                crate::text::input_caret_x(
-                                    window.text_system(),
-                                    paragraph,
-                                    line,
-                                    line.len(),
-                                )
-                            })
-                            .unwrap_or(0.0);
+                        let natural_width = crate::builtins::textinput::input::input_map(this)
+                            .map_or(0.0, |map| map.width());
                         let max_offset = (natural_width - viewport).max(0.0);
                         let next = (this.input().scroll_x - delta).clamp(0.0, max_offset);
                         if (next - this.input().scroll_x).abs() > f32::EPSILON {
@@ -5675,12 +5660,18 @@ impl RNNodeView {
                     if is_text_input {
                         node.update(cx, |this, cx| {
                             if event.click_count >= 2 {
-                                crate::builtins::textinput::input::select_all(this, window, cx);
+                                crate::builtins::textinput::input::select_around_point(
+                                    this,
+                                    event.position,
+                                    event.click_count,
+                                    window,
+                                    cx,
+                                );
                             } else {
                                 crate::builtins::textinput::input::select_at_point(
                                     this,
                                     event.position,
-                                    false,
+                                    event.modifiers.shift,
                                     window,
                                     cx,
                                 );

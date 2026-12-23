@@ -39,6 +39,7 @@ fontdue = { workspace = true }
 image = { version = "0.25.1" }
 base64 = "0.22"
 sys-locale = "0.3"
+unicode-segmentation = "1.10"
 # Menu-bar (tray) apps: NSStatusItem on macOS, the notification area
 # on Windows, StatusNotifierItem on Linux. `default-features = false` because
 # the crate default is its GTK Linux backend; the Linux block below selects the
@@ -111,6 +112,9 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_WindowsAndMessaging",
     # `keybd_event`: the test driver takes the foreground for its window.
     "Win32_UI_Input_KeyboardAndMouse",
+    # `ImmNotifyIME`: ends a composition its input has left.
+    "Win32_UI_Input_Ime",
+    "Win32_Globalization",
     # `CreateNamedPipeW`: the single-instance pipe, with an owner-only access list.
     "Win32_System_Pipes",
     "Win32_System_IO",

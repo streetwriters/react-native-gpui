@@ -462,6 +462,54 @@ const MONOSPACE_FAMILY: &str = "Consolas";
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 const MONOSPACE_FAMILY: &str = "DejaVu Sans Mono";
 
+mod map;
+pub(crate) use map::{TextMap, TextRect};
+
+/// The start of the character before `index`, as the user sees characters: a
+/// flag or an accented letter is one.
+pub(crate) fn previous_grapheme(text: &str, index: usize) -> usize {
+    use unicode_segmentation::UnicodeSegmentation as _;
+    text[..index]
+        .grapheme_indices(true)
+        .next_back()
+        .map_or(0, |(start, _)| start)
+}
+
+pub(crate) fn next_grapheme(text: &str, index: usize) -> usize {
+    use unicode_segmentation::UnicodeSegmentation as _;
+    text[index..]
+        .graphemes(true)
+        .next()
+        .map_or(text.len(), |grapheme| index + grapheme.len())
+}
+
+/// `text` split into words, spaces and punctuation by the Unicode rules.
+pub(crate) fn word_segments(text: &str) -> Vec<std::ops::Range<usize>> {
+    use unicode_segmentation::UnicodeSegmentation as _;
+    text.split_word_bound_indices()
+        .map(|(start, segment)| start..start + segment.len())
+        .collect()
+}
+
+/// The word, or the run of spaces or punctuation, a double click at `index`
+/// takes.
+pub(crate) fn word_around(text: &str, index: usize) -> std::ops::Range<usize> {
+    let line = line_around(text, index);
+    word_segments(&text[line.clone()])
+        .into_iter()
+        .map(|range| line.start + range.start..line.start + range.end)
+        .rfind(|range| range.start <= index)
+        .unwrap_or(line)
+}
+
+/// The line around `index`, without its line break.
+pub(crate) fn line_around(text: &str, index: usize) -> std::ops::Range<usize> {
+    let index = text.floor_char_boundary(index);
+    let start = text[..index].rfind('\n').map_or(0, |at| at + 1);
+    let end = text[index..].find('\n').map_or(text.len(), |at| index + at);
+    start..end
+}
+
 fn font_size_of(size: f32) -> f32 {
     if size.is_finite() && size > 0.0 {
         size
@@ -538,64 +586,6 @@ fn font_of(fragment: &TextFragmentFlat) -> Font {
             gpui::FontFeatures(std::sync::Arc::new(variant_features(fragment.font_variant)));
     }
     font
-}
-
-/// Measure the insertion point with the same font shaping GPUI uses to paint
-/// the input text, so proportional fonts and Unicode land the caret correctly.
-pub(crate) fn input_caret_x(
-    text_system: &gpui::WindowTextSystem,
-    paragraph: &ParagraphFlat,
-    line: &str,
-    byte_index: usize,
-) -> f32 {
-    if line.is_empty() {
-        return 0.0;
-    }
-    let Some(fragment) = paragraph.fragments.first() else {
-        return 0.0;
-    };
-    let font = font_of(fragment);
-    let text = SharedString::from(line.to_owned());
-    let run = TextRun {
-        len: text.len(),
-        font,
-        color: crate::style::color(fragment.color),
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    };
-    f32::from(
-        text_system
-            .shape_line(text, px(font_size_of(fragment.font_size)), &[run], None)
-            .x_for_index(byte_index.min(line.len())),
-    )
-}
-
-pub(crate) fn input_index_for_x(
-    text_system: &gpui::WindowTextSystem,
-    paragraph: &ParagraphFlat,
-    line: &str,
-    x: f32,
-) -> usize {
-    if line.is_empty() {
-        return 0;
-    }
-    let Some(fragment) = paragraph.fragments.first() else {
-        return 0;
-    };
-    let font = font_of(fragment);
-    let text = SharedString::from(line.to_owned());
-    let run = TextRun {
-        len: text.len(),
-        font,
-        color: crate::style::color(fragment.color),
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    };
-    text_system
-        .shape_line(text, px(font_size_of(fragment.font_size)), &[run], None)
-        .closest_index_for_x(px(x.max(0.0)))
 }
 
 fn make_runs(paragraph: &ParagraphFlat) -> (String, Vec<TextRun>) {
@@ -801,6 +791,13 @@ impl TextService {
         let mut measured_height = 0.0f32;
         for line in shaped_lines {
             let (mut ascent, mut descent) = (f32::from(line.ascent()), f32::from(line.descent()));
+            if line.runs().is_empty() {
+                // An empty line has no font of its own and is as tall as the others.
+                let font_id = self.text_system.resolve_font(&base_font);
+                let size = px(font_size);
+                ascent = f32::from(self.text_system.ascent(font_id, size));
+                descent = f32::from(self.text_system.descent(font_id, size)).abs();
+            }
             for run in line.runs() {
                 if run.glyphs.iter().all(|glyph| glyph.is_emoji) {
                     continue;
