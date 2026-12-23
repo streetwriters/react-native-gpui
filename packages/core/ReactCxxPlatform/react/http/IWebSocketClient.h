@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace facebook::react {
 
@@ -39,6 +40,19 @@ class IWebSocketClient {
     setOnClosedCallback([callback = std::move(callback)](const std::string &reason) {
       callback(1006, reason);
     });
+  }
+
+  /** The headers and subprotocols of the handshake; call before connect(). */
+  virtual void setHandshake(
+      std::vector<std::pair<std::string, std::string>> /*headers*/,
+      std::vector<std::string> /*protocols*/)
+  {
+  }
+
+  /** The subprotocol the server chose, once connected. */
+  virtual std::string protocol() const
+  {
+    return {};
   }
 
   virtual void connect(const std::string &url, OnConnectCallback && = nullptr) = 0;

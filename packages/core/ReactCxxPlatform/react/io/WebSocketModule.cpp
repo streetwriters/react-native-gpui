@@ -52,12 +52,28 @@ WebSocketModule::~WebSocketModule() {
 }
 
 void WebSocketModule::connect(
-    jsi::Runtime& /*rt*/,
+    jsi::Runtime& rt,
     const std::string& url,
-    const std::optional<std::vector<std::string>>& /*protocols*/,
-    jsi::Object /*options*/,
+    const std::optional<std::vector<std::string>>& protocols,
+    jsi::Object options,
     int32_t socketID) {
+  std::vector<std::pair<std::string, std::string>> headers;
+  if (const auto given = options.getProperty(rt, "headers"); given.isObject()) {
+    const auto object = given.asObject(rt);
+    const auto names = object.getPropertyNames(rt);
+    for (size_t index = 0; index < names.size(rt); ++index) {
+      const auto name = names.getValueAtIndex(rt, index).asString(rt);
+      const auto value = object.getProperty(rt, name);
+      if (!value.isUndefined() && !value.isNull()) {
+        headers.emplace_back(name.utf8(rt), value.toString(rt).utf8(rt));
+      }
+    }
+  }
   auto webSocket = webSocketClientFactory_();
+  // Every callback ends before the client is destroyed.
+  const auto* client = webSocket.get();
+  webSocket->setHandshake(
+      std::move(headers), protocols.value_or(std::vector<std::string>{}));
   connections_.emplace(socketID, std::move(webSocket));
   {
     std::lock_guard lock(socketSendersMutex);
@@ -127,7 +143,11 @@ void WebSocketModule::connect(
         }
         strongThis->emitDeviceEvent(
             "websocketClosed",
-            [socketID, code, reason](jsi::Runtime& rt, std::vector<jsi::Value>& args) {
+            [weakThis, socketID, code, reason](
+                jsi::Runtime& rt, std::vector<jsi::Value>& args) {
+              if (auto module = weakThis.lock()) {
+                module->connections_.erase(socketID);
+              }
               auto arg = jsi::Object(rt);
               arg.setProperty(rt, "id", jsi::Value(socketID));
               arg.setProperty(rt, "code", jsi::Value(code));
@@ -141,8 +161,8 @@ void WebSocketModule::connect(
 
   connections_[socketID]->connect(
       url,
-      [weakThis = weak_from_this(), socketID](
-          bool success, const std::optional<std::string>& /*message*/) {
+      [weakThis = weak_from_this(), client, socketID](
+          bool success, const std::string& message) {
         auto strongThis = weakThis.lock();
         if (!strongThis) {
           return;
@@ -150,22 +170,30 @@ void WebSocketModule::connect(
         if (success) {
           strongThis->emitDeviceEvent(
               "websocketOpen",
-              [socketID](jsi::Runtime& rt, std::vector<jsi::Value>& args) {
+              [socketID, protocol = client->protocol()](
+                  jsi::Runtime& rt, std::vector<jsi::Value>& args) {
                 auto arg = jsi::Object(rt);
                 arg.setProperty(rt, "id", jsi::Value(socketID));
+                arg.setProperty(
+                    rt,
+                    "protocol",
+                    facebook::jsi::String::createFromUtf8(rt, protocol));
                 args.emplace_back(rt, arg);
               });
         } else {
           strongThis->emitDeviceEvent(
               "websocketFailed",
-              [socketID](jsi::Runtime& rt, std::vector<jsi::Value>& args) {
+              [weakThis, socketID, message](
+                  jsi::Runtime& rt, std::vector<jsi::Value>& args) {
+                if (auto module = weakThis.lock()) {
+                  module->connections_.erase(socketID);
+                }
                 auto arg = jsi::Object(rt);
                 arg.setProperty(rt, "id", jsi::Value(socketID));
                 arg.setProperty(
                     rt,
                     "message",
-                    facebook::jsi::String::createFromAscii(
-                        rt, "Could not connect to websocket."));
+                    facebook::jsi::String::createFromUtf8(rt, message));
                 args.emplace_back(rt, arg);
               });
         }
@@ -239,7 +267,6 @@ void WebSocketModule::close(
   it->second->close(static_cast<uint16_t>(code), reason);
   removeSocketSender(socketID);
   setBlobWebSocketHandler(socketID, false);
-  connections_.erase(it);
 }
 
 void WebSocketModule::addListener(

@@ -10,7 +10,6 @@
 #include <react/http/IWebSocketClient.h>
 #include <memory>
 #include <string>
-#include <thread>
 
 namespace facebook::react {
 
@@ -29,6 +28,11 @@ class WebSocketClient : public IWebSocketClient {
   void setOnMessageFrameCallback(OnMessageFrameCallback &&callback) noexcept override;
   void setOnClosedFrameCallback(OnClosedFrameCallback &&callback) noexcept override;
 
+  void setHandshake(
+      std::vector<std::pair<std::string, std::string>> headers,
+      std::vector<std::string> protocols) override;
+  std::string protocol() const override;
+
   void connect(const std::string &url, OnConnectCallback &&onConnectCallback = nullptr) override;
 
   void close(const std::string &reason) override;
@@ -42,9 +46,9 @@ class WebSocketClient : public IWebSocketClient {
  private:
   struct Impl;
 
-  // Instance data and IO thread
+  // Shared with the I/O thread, which can outlive the client by the time a
+  // connection takes to close.
   const std::shared_ptr<Impl> impl_;
-  std::unique_ptr<std::thread> thread_;
 };
 
 } // namespace facebook::react
