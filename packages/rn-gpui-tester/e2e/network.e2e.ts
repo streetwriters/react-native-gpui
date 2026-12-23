@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -58,6 +59,27 @@ beforeAll(async () => {
   });
   target = http.createServer((request, response) => {
     direct.push(`${request.method} ${request.url}`);
+    if (request.url?.startsWith('/redirect/')) {
+      response.writeHead(Number(request.url.slice(10)), { location: '/echo' });
+      response.end();
+      return;
+    }
+    if (request.url === '/echo') {
+      let body = '';
+      request.on('data', part => (body += part));
+      request.on('end', () => response.end(`${request.method} ${body}`.trim()));
+      return;
+    }
+    if (request.url === '/port') {
+      response.end(String(request.socket.remotePort));
+      return;
+    }
+    if (request.url === '/stream') {
+      const bytes = Buffer.from('日本語');
+      response.write(bytes.subarray(0, 4));
+      setTimeout(() => response.end(bytes.subarray(4)), 200);
+      return;
+    }
     if (request.url === '/never') return;
     if (request.url === '/large') {
       response.end(Buffer.alloc(4 << 20, 'x'));
@@ -74,6 +96,35 @@ beforeAll(async () => {
       return;
     }
     response.end('from-target');
+  });
+  target.on('upgrade', (request, socket) => {
+    const accept = createHash('sha1')
+      .update(
+        `${request.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`,
+      )
+      .digest('base64');
+    const [protocol] = (request.headers['sec-websocket-protocol'] ?? '').split(
+      ',',
+    );
+    socket.write(
+      [
+        'HTTP/1.1 101 Switching Protocols',
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        `Sec-WebSocket-Accept: ${accept}`,
+        ...(protocol ? [`Sec-WebSocket-Protocol: ${protocol}`] : []),
+        '\r\n',
+      ].join('\r\n'),
+    );
+    const text = Buffer.from(request.headers.authorization ?? 'none');
+    socket.write(Buffer.concat([Buffer.from([0x81, text.length]), text]));
+    socket.on('error', () => {});
+    socket.on('data', (frame: Buffer) => {
+      if (request.url === '/dead' || (frame[0] & 0xf) !== 8) return;
+      const mask = frame.subarray(2, 6);
+      const payload = frame.subarray(6).map((byte, at) => byte ^ mask[at % 4]);
+      socket.end(Buffer.concat([Buffer.from([0x88, payload.length]), payload]));
+    });
   });
   await Promise.all([
     new Promise<void>(resolve =>
@@ -151,6 +202,28 @@ test('an ArrayBuffer body arrives as it was sent', async () => {
 
 test('XMLHttpRequest.timeout is in milliseconds', async () => {
   expect(await run('timeout')).toBe('timed out');
+});
+
+test('a redirected request keeps or drops its method and body as asked', async () => {
+  expect(await run('methods')).toBe(
+    '200 GET, 200 POST body, 200 PUT body, 200',
+  );
+});
+
+test('requests to one server share a connection', async () => {
+  expect(await run('reuse')).toBe('1 connection');
+});
+
+test('streamed text arrives in whole characters, after its status', async () => {
+  expect(await run('stream')).toBe('200 日, 日本語');
+});
+
+test('a WebSocket sends its protocols and headers and reports the close', async () => {
+  expect(await run('socket')).toBe('graphql-ws | Bearer token | 4001 done');
+});
+
+test('closing a WebSocket whose server is gone does not block JavaScript', async () => {
+  expect(await run('deadSocket')).toBe('free 1006');
 });
 
 test('a response body is freed with its Blob, and not before', async () => {

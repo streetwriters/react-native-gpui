@@ -580,6 +580,9 @@ void applyNetworkConfig(CURL* handle, const std::string& url) {
   }
   if (!snapshot.doh.empty()) {
     curl_easy_setopt(handle, CURLOPT_DOH_URL, snapshot.doh.front().c_str());
+    // libcurl remembers a name it could not resolve, and would not ask the next
+    // server for it.
+    curl_easy_setopt(handle, CURLOPT_DNS_CACHE_TIMEOUT, 0L);
   }
 }
 

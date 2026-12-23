@@ -7,6 +7,8 @@
 
 #include "NetworkingModule.h"
 #include <GpuiHttpClient.h>
+#include <algorithm>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -111,6 +113,21 @@ bool Requests::isStopped() {
   return stopped_;
 }
 
+namespace {
+// How many bytes of `text` end on a whole UTF-8 character.
+size_t wholeCharacters(const std::string& text) {
+  for (size_t back = 1; back <= std::min<size_t>(3, text.size()); ++back) {
+    const auto byte = static_cast<unsigned char>(text[text.size() - back]);
+    if ((byte & 0xC0) == 0x80) {
+      continue;
+    }
+    const size_t length = byte >= 0xF0 ? 4 : byte >= 0xE0 ? 3 : byte >= 0xC0 ? 2 : 1;
+    return length > back ? text.size() - back : text.size();
+  }
+  return text.size();
+}
+} // namespace
+
 NetworkingModule::NetworkingModule(
     std::shared_ptr<CallInvoker> jsInvoker,
     const HttpClientFactory& httpClientFactory)
@@ -140,6 +157,9 @@ void NetworkingModule::sendRequest(
 
   bool sendIncrementalUpdates = responseType == "text" && useIncrementalUpdates;
   bool sendProgressUpdates = responseType != "text" && useIncrementalUpdates;
+
+  // The start of a character whose other bytes are in the next part.
+  const auto partial = std::make_shared<std::string>();
 
   http::NetworkCallbacks callbacks{
       .onUploadProgress =
@@ -175,16 +195,27 @@ void NetworkingModule::sendRequest(
             }
           },
       .onBodyIncremental =
-          [weakThis = weak_from_this(), requestId](
+          [weakThis = weak_from_this(), requestId, partial](
               int64_t progress,
               int64_t total,
               std::unique_ptr<folly::IOBuf> body) {
-            int64_t bytesRead = 0;
-            if (auto strongThis = weakThis.lock()) {
-              bytesRead = strongThis->didReceiveNetworkIncrementalData(
-                  requestId, std::move(body), progress, total);
+            auto strongThis = weakThis.lock();
+            if (!strongThis) {
+              return int64_t{0};
             }
-            return bytesRead;
+            const auto received =
+                static_cast<int64_t>(body->computeChainDataLength());
+            partial->append(body->toString());
+            const auto whole = wholeCharacters(*partial);
+            if (whole > 0) {
+              strongThis->didReceiveNetworkIncrementalData(
+                  requestId,
+                  folly::IOBuf::copyBuffer(partial->data(), whole),
+                  progress,
+                  total);
+              partial->erase(0, whole);
+            }
+            return received;
           },
       .onBodyProgress =
           [weakThis = weak_from_this(), requestId](

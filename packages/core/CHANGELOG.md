@@ -32,6 +32,11 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - After an error React Native calls fatal, a release build asks whether to restart the app. It left an empty window.
 - On Windows a server's certificate is verified by Windows itself. A site whose root certificate the PC had not needed before was refused, because Windows installs a root the first time it verifies one with it.
 - The runtime is built with OpenSSL 3.5.10, the long-term support release, and curl 8.24.0. It had OpenSSL 3.3.2 and curl 8.11.1, which no longer get security fixes. OpenSSL reads no `openssl.cnf`.
+- `fetch` and `XMLHttpRequest` reuse open connections, at most 6 to a host. Each request had a thread and a connection of its own.
+- A redirected `POST` becomes a `GET` or keeps its method and body, as the status asks, and a `HEAD` request ends without waiting for a body.
+- Text that arrives in parts (`onprogress`, streaming) is split between characters, not inside them, and the status and headers are reported before the first part.
+- An upload from a `file:` URL finds files with spaces or non-ASCII letters in their name, and files on a Windows drive.
+- The query and the credentials of a URL are left out of the log, and a header with a line break in it is refused.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

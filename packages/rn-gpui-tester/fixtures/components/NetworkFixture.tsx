@@ -142,6 +142,76 @@ const SCENARIOS: Record<string, (host?: string) => Promise<string>> = {
     const held = await available((kept as BlobWithData).data.blobId);
     return `${released ? 'released' : 'leaked'}, ${held ? 'held' : 'lost'} ${kept.size}`;
   },
+  methods: async () => {
+    await Network.setProxy('direct');
+    const send = async (path: string, method: string) => {
+      const response = await fetch(`http://127.0.0.1:38518${path}`, {
+        method,
+        body: method === 'HEAD' ? undefined : 'body',
+      });
+      return `${response.status} ${await response.text()}`.trim();
+    };
+    return [
+      await send('/redirect/302', 'POST'),
+      await send('/redirect/307', 'POST'),
+      await send('/echo', 'PUT'),
+      await send('/echo', 'HEAD'),
+    ].join(', ');
+  },
+  reuse: async () => {
+    await Network.setProxy('direct');
+    const ports = new Set<string>();
+    for (let index = 0; index < 4; index += 1) {
+      const response = await fetch('http://127.0.0.1:38518/port');
+      ports.add(await response.text());
+    }
+    return `${ports.size} connection`;
+  },
+  stream: async () => {
+    await Network.setProxy('direct');
+    return new Promise(resolve => {
+      const parts: string[] = [];
+      const request = new XMLHttpRequest();
+      request.open('GET', 'http://127.0.0.1:38518/stream');
+      request.onprogress = () =>
+        parts.push(`${request.status} ${request.responseText}`);
+      request.onload = () =>
+        resolve(
+          `${parts.length > 1 && !parts.join('').includes('\ufffd') ? parts[0] : `broken ${parts.join('|')}`}, ${request.responseText}`,
+        );
+      request.onerror = () => resolve('failed');
+      request.send();
+    });
+  },
+  socket: () =>
+    new Promise(resolve => {
+      const socket = new WebSocket(
+        'ws://127.0.0.1:38518/socket',
+        ['graphql-ws', 'other'],
+        { headers: { authorization: 'Bearer token' } },
+      );
+      let received = '';
+      socket.onmessage = event => {
+        received = event.data;
+        socket.close(4001, 'done');
+      };
+      socket.onclose = event =>
+        resolve(
+          `${socket.protocol} | ${received} | ${event.code} ${event.reason}`,
+        );
+    }),
+  deadSocket: () =>
+    new Promise(resolve => {
+      const socket = new WebSocket('ws://127.0.0.1:38518/dead');
+      let blocked = 0;
+      socket.onmessage = () => {
+        const start = Date.now();
+        socket.close();
+        blocked = Date.now() - start;
+      };
+      socket.onclose = event =>
+        resolve(`${blocked < 500 ? 'free' : 'blocked'} ${event.code}`);
+    }),
   invalid: () =>
     Network.setProxy('gopher=host:1').then(
       () => 'accepted',
