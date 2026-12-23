@@ -10,12 +10,14 @@ A release build writes warnings and errors to a file: JavaScript errors with the
 | Platform | File                                                               |
 | -------- | ------------------------------------------------------------------ |
 | macOS    | `~/Library/Application Support/rn-gpui/logs/<app id>.log`          |
-| Windows  | `%APPDATA%\\rn-gpui\\logs\\<app id>.log`                           |
+| Windows  | `%APPDATA%\rn-gpui\logs\<app id>.log`                              |
 | Linux    | `~/.config/rn-gpui/logs/<app id>.log` (or under `XDG_CONFIG_HOME`) |
 
 At 2 MB it becomes `<app id>.previous.log` and a new one starts. `RN_GPUI_LOG_FILE` names another file, and turns the log on in a debug build.
 
 After an error React Native calls fatal, a release build asks whether to restart the app. To handle these errors yourself, install a handler with `ErrorUtils.setGlobalHandler()` and do not call the previous one.
+
+An installed app runs only the code it was installed with: it ignores `RN_GPUI_BUNDLE`, `RN_GPUI_ASSETS_DIR`, `RN_GPUI_DEV_MODE` and `RN_GPUI_NODE_ADDON_PATH`, which point a development build at other code.
 
 An app that cannot start, because its bundle is missing or its window cannot be opened, shows a system message with the reason.
 

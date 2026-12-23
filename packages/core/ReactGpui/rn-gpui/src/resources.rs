@@ -105,13 +105,30 @@ pub fn packaged_resource_dir() -> Option<PathBuf> {
     ))
 }
 
+/// Whether this is an installed app: a release build with its bundle in place.
+///
+/// Such an app loads no other code, so the variables development uses to point
+/// it at some are ignored.
+pub fn packaged() -> bool {
+    static PACKAGED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *PACKAGED.get_or_init(|| {
+        !cfg!(debug_assertions)
+            && !cfg!(feature = "test-driver")
+            && packaged_resource_dir().is_some_and(|directory| bundle_in(&directory).is_file())
+    })
+}
+
+/// The value of a variable development uses, which an installed app ignores.
+fn development_variable(name: &str) -> Option<std::ffi::OsString> {
+    std::env::var_os(name).filter(|_| !packaged())
+}
+
 /// The bundle path a build should use.
 ///
 /// `RN_GPUI_BUNDLE` wins: the CLI sets it in development, pointing into the
-/// source tree. A release build with the variable unset is a packaged app, and
-/// looks beside its own executable.
+/// source tree. An installed app looks beside its own executable.
 pub fn default_bundle(fallback: &str) -> String {
-    if let Some(bundle) = std::env::var_os("RN_GPUI_BUNDLE") {
+    if let Some(bundle) = development_variable("RN_GPUI_BUNDLE") {
         return bundle.to_string_lossy().into_owned();
     }
     resolve_bundle(fallback, !cfg!(debug_assertions), packaged_resource_dir())
@@ -132,7 +149,7 @@ fn resolve_bundle(fallback: &str, release: bool, resources: Option<PathBuf>) -> 
 ///
 /// `RN_GPUI_ASSETS_DIR` wins, for the same reason as [`default_bundle`].
 pub fn default_assets_dir() -> Option<PathBuf> {
-    if let Some(assets) = std::env::var_os("RN_GPUI_ASSETS_DIR") {
+    if let Some(assets) = development_variable("RN_GPUI_ASSETS_DIR") {
         return Some(PathBuf::from(assets));
     }
     resolve_assets_dir(!cfg!(debug_assertions), packaged_resource_dir())

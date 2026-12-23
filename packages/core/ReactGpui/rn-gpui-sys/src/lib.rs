@@ -373,6 +373,8 @@ pub mod ffi {
         fn rn_gpui_run_on_main(id: u64);
         /// Whether the calling thread is the GPUI main thread.
         fn rn_gpui_is_main_thread() -> bool;
+        /// Whether this is an installed app, which loads only its own code.
+        fn rn_gpui_packaged() -> bool;
         /// Called on the JS/Fabric thread during layout. Thread-safe.
         fn rn_gpui_measure_text(
             p: &ParagraphFlat,
@@ -992,6 +994,16 @@ fn rn_gpui_run_on_main(id: u64) {
             });
         }
     }
+}
+
+static PACKAGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_packaged(packaged: bool) {
+    PACKAGED.store(packaged, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn rn_gpui_packaged() -> bool {
+    PACKAGED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 fn rn_gpui_is_main_thread() -> bool {

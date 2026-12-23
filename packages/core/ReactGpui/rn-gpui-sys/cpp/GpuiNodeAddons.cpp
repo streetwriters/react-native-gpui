@@ -50,6 +50,9 @@ constexpr char kPathListSeparator = ':';
 /// the same problem `pathFromUtf8` solves for the strings that come from
 /// JavaScript. POSIX uses `getenv` unchanged, where the bytes are the path.
 std::string nodeAddonPathEnvironment() {
+  if (rn_gpui_packaged()) {
+    return {};
+  }
 #if defined(_WIN32)
   const wchar_t* wide = _wgetenv(L"RN_GPUI_NODE_ADDON_PATH");
   if (wide == nullptr || *wide == L'\0')

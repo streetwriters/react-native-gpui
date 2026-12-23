@@ -42,6 +42,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - An event queued on another thread, such as the layouts of a commit, is delivered at once. It could wait until something else made the window draw.
 - A commit, an animated transform, a press and a scroll cost what they change, not the number of views mounted: inherited state is worked out for the changed views and what is below them, and `onWheel` listeners, `VirtualView`s and scroll views are kept in an index.
 - `onLayout` works on `Text`, `Image` and `TextInput` as it does on `View`, where it never fired, and layouts are sent only to the views that listen.
+- An installed app ignores `RN_GPUI_BUNDLE`, `RN_GPUI_ASSETS_DIR`, `RN_GPUI_DEV_MODE` and `RN_GPUI_NODE_ADDON_PATH`, with which anyone who could set a variable could make it load other code.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

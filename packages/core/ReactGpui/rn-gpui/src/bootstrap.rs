@@ -467,6 +467,9 @@ fn env_u32(key: &str, default: u32) -> u32 {
 /// Cargo profile, so `debug_assertions` is the right default here and
 /// `RN_GPUI_DEV_MODE` overrides it either way.
 fn dev_mode() -> bool {
+    if crate::resources::packaged() {
+        return false;
+    }
     std::env::var("RN_GPUI_DEV_MODE")
         .ok()
         .map(|value| matches!(value.as_str(), "1" | "true" | "yes"))
@@ -1123,6 +1126,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
     // installed — so the fallback names the file it looked for rather than a
     // path into some checkout. That path must never be a repository path: it
     // would resolve on the machine that built the app, and nowhere else.
+    rn_gpui_sys::set_packaged(crate::resources::packaged());
     let bundle = crate::resources::default_bundle("index.bundle");
     let source_url = env_string("RN_GPUI_SOURCE_URL", "index");
     let app_id = config.app_id.clone();
