@@ -11,6 +11,16 @@ use std::time::{Duration, Instant};
 
 const ACTIVITY_WINDOW: Duration = Duration::from_millis(500);
 
+/// How often native animations advance. With no window in sight they still have
+/// to end, but nobody sees them move.
+fn tick_interval() -> Duration {
+    // The test driver runs with its windows hidden.
+    let hidden = !cfg!(feature = "test-driver")
+        && crate::desktop::app_state::state_from(&crate::desktop::window_mirror::facts())
+            == "background";
+    Duration::from_millis(if hidden { 250 } else { 16 })
+}
+
 #[derive(Clone)]
 pub struct FrameHook {
     host: Host,
@@ -104,9 +114,7 @@ impl FrameHook {
         // Not the window's own task: animations in the other windows go on once
         // this one closes.
         cx.spawn(async move |cx| loop {
-            cx.background_executor()
-                .timer(Duration::from_millis(16))
-                .await;
+            cx.background_executor().timer(tick_interval()).await;
 
             if !state.animation_active.get() {
                 state.animation_ticker_running.set(false);

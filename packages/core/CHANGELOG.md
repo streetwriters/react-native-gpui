@@ -44,6 +44,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - `onLayout` works on `Text`, `Image` and `TextInput` as it does on `View`, where it never fired, and layouts are sent only to the views that listen.
 - An installed app ignores `RN_GPUI_BUNDLE`, `RN_GPUI_ASSETS_DIR`, `RN_GPUI_DEV_MODE` and `RN_GPUI_NODE_ADDON_PATH`, with which anyone who could set a variable could make it load other code.
 - The main window comes back maximized if it was closed so, keeps the size to return to, opens on the display it was on, and no longer moves a little at each start on Windows. Its state is saved once a move or resize has settled and on quit, not at every step.
+- Native animations advance four times a second instead of sixty while every window is hidden or minimized.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 
