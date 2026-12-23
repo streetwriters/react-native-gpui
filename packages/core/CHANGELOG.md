@@ -11,6 +11,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - `caretHidden` hides the caret and nothing else. An input with it took no text at all.
 - A read-only `TextInput` shows its selection.
 - Close in the application menu, and its shortcut, ask the window the way its close button does: a `closeRequested` listener can keep it open. They closed it without asking, losing unsaved work.
+- On Windows an app starts from a folder whose name is not in the system code page, such as the profile folder of a user called Jürgen or 李: the C++ side reads file paths as UTF-8.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

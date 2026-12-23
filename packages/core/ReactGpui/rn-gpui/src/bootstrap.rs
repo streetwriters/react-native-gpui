@@ -1060,6 +1060,24 @@ impl Default for DesktopAppConfig {
     }
 }
 
+/// Paths reach C++ as UTF-8, but the C runtime's file functions, which React
+/// Native, libcurl and `std::filesystem` open them with, expect the system's
+/// legacy code page unless the locale says otherwise.
+#[cfg(target_os = "windows")]
+fn use_utf8_paths() {
+    extern "C" {
+        fn setlocale(
+            category: std::ffi::c_int,
+            locale: *const std::ffi::c_char,
+        ) -> *const std::ffi::c_char;
+    }
+    const LC_CTYPE: std::ffi::c_int = 2;
+    // SAFETY: called before any other thread of the app starts.
+    if unsafe { setlocale(LC_CTYPE, c".UTF8".as_ptr()) }.is_null() {
+        log::warn!("the C runtime has no UTF-8 locale: non-ASCII paths may not open");
+    }
+}
+
 pub fn run() {
     run_with(DesktopAppConfig::from_env());
 }
@@ -1081,6 +1099,8 @@ pub fn run_with(mut config: DesktopAppConfig) {
     rn_gpui_module::note_main_thread();
     let smoke = smoke_enabled();
     install_logger(smoke);
+    #[cfg(target_os = "windows")]
+    use_utf8_paths();
     if smoke {
         smoke_start_timeout();
     }
