@@ -1405,7 +1405,7 @@ pub fn perform_role(cx: &mut App, role: &str) -> DesktopResult {
         "zoomIn" | "zoomOut" | "resetZoom" => step_zoom(cx, role, handle),
         "close" => {
             if let Some(handle) = handle {
-                let _ = handle.update(cx, |_, window, _| window.remove_window());
+                crate::desktop::windows::request_close(cx, handle);
             }
         }
         "quit" | "hide" | "hideOthers" | "showAll" | "about" => {
@@ -1511,7 +1511,12 @@ fn perform_host_action(cx: &mut App, kind: &str, handle: Option<gpui::AnyWindowH
                 step_zoom(cx, &kind, handle);
             });
         }
-        "minimize" | "zoom" | "toggleFullscreen" | "close" => {
+        "close" => {
+            if let Some(handle) = handle.or_else(|| cx.active_window()) {
+                crate::desktop::windows::request_close(cx, handle);
+            }
+        }
+        "minimize" | "zoom" | "toggleFullscreen" => {
             let kind = kind.to_string();
             cx.defer(move |cx| {
                 let Some(window) = handle.or_else(|| cx.active_window()) else {
@@ -1521,7 +1526,6 @@ fn perform_host_action(cx: &mut App, kind: &str, handle: Option<gpui::AnyWindowH
                     "minimize" => window.minimize_window(),
                     "zoom" => window.zoom_window(),
                     "toggleFullscreen" => window.toggle_fullscreen(),
-                    "close" => window.remove_window(),
                     _ => {}
                 });
             });

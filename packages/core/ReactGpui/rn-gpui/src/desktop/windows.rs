@@ -28,6 +28,8 @@ pub struct WindowEntry {
     pub props: Value,
     pub role: WindowRole,
     pub intercept_close: bool,
+    /// When JS was last asked whether the window may close.
+    pub close_requested_at: Option<std::time::Instant>,
     pub title: String,
     pub subscriptions: Vec<Subscription>,
 }
@@ -109,6 +111,7 @@ impl DesktopWindows {
                 props,
                 role,
                 intercept_close: false,
+                close_requested_at: None,
                 title: String::new(),
                 subscriptions: Vec::new(),
             },
@@ -542,6 +545,7 @@ pub fn open_window(cx: &mut App, mut options: OpenWindowOptions) -> Result<u32, 
         props: options.props.take().unwrap_or_else(|| json!({})),
         role,
         intercept_close: false,
+        close_requested_at: None,
         title,
         subscriptions,
     };
@@ -1665,55 +1669,62 @@ pub(crate) fn request_modal_close(window: &mut gpui::Window, cx: &mut gpui::App)
 }
 
 fn install_close_hook<T: 'static>(window: &mut gpui::Window, cx: &mut gpui::Context<T>, key: u32) {
-    let last_request: std::rc::Rc<std::cell::Cell<Option<std::time::Instant>>> =
-        std::rc::Rc::new(std::cell::Cell::new(None));
-    window.on_window_should_close(cx, move |window, cx| {
-        // A visible Modal answers the close button first, as it answers the
-        // Escape key: `onRequestClose` decides, and the window stays.
-        if request_modal_close(window, cx) {
+    window.on_window_should_close(cx, move |window, cx| user_close(window, cx, key));
+}
+
+/// The user asked to close window `key`, with its close button or the Close menu
+/// item. Returns whether the window goes away, which is left to the caller.
+fn user_close(window: &mut gpui::Window, cx: &mut App, key: u32) -> bool {
+    // A visible Modal answers the close button first, as it answers the
+    // Escape key: `onRequestClose` decides, and the window stays.
+    if request_modal_close(window, cx) {
+        return false;
+    }
+    let (intercept, asked_at) = cx
+        .try_global::<DesktopWindowsGlobal>()
+        .and_then(|windows| windows.0.get(key))
+        .map_or((false, None), |entry| {
+            (entry.intercept_close, entry.close_requested_at)
+        });
+    // A second close request within three seconds closes the window even if
+    // JS never answered, so a hung or mid-reload app can always be quit.
+    let unanswered = intercept
+        && asked_at.is_some_and(|previous| previous.elapsed() < std::time::Duration::from_secs(3));
+    // A tray that asked for it keeps the last window: hidden, not destroyed, so
+    // that opening the app again shows it with its state. JavaScript's own
+    // veto (`closeRequested`) comes first, below, and decides for itself.
+    if !intercept && hides_on_close(cx, key) {
+        if let Err(error) = platform_window::hide(window) {
+            log::warn!("[desktop] could not hide window {key}: {error}");
+        } else {
+            log::info!("[desktop] hid window {key} instead of closing it");
             return false;
         }
-        let intercept = cx
-            .try_global::<DesktopWindowsGlobal>()
-            .and_then(|windows| windows.0.get(key).map(|entry| entry.intercept_close))
-            .unwrap_or(false);
-        // A second close request within three seconds closes the window even if
-        // JS never answered, so a hung or mid-reload app can always be quit.
-        let unanswered = intercept
-            && last_request.get().is_some_and(|previous| {
-                std::time::Instant::now().duration_since(previous)
-                    < std::time::Duration::from_secs(3)
-            });
-        // A tray that asked for it keeps the last window: hidden, not destroyed, so
-        // that opening the app again shows it with its state. JavaScript's own
-        // veto (`closeRequested`) comes first, below, and decides for itself.
-        if !intercept && hides_on_close(cx, key) {
-            if let Err(error) = platform_window::hide(window) {
-                log::warn!("[desktop] could not hide window {key}: {error}");
-            } else {
-                log::info!("[desktop] hid window {key} instead of closing it");
-                return false;
-            }
+    }
+    if !intercept || unanswered {
+        if unanswered {
+            log::warn!("[desktop] window {key} close was not answered by JS; closing");
         }
-        if !intercept || unanswered {
-            if unanswered {
-                log::warn!("[desktop] window {key} close was not answered by JS; closing");
+        os_close(cx, key);
+        return true;
+    }
+    if let Some(entry) = cx.global_mut::<DesktopWindowsGlobal>().0.get_mut(key) {
+        entry.close_requested_at = Some(std::time::Instant::now());
+    }
+    emit_close_requested(cx, window, key);
+    false
+}
+
+/// Closes a window as its close button does. Deferred: a menu action can run
+/// inside an update of the same window.
+pub(crate) fn request_close(cx: &mut App, handle: AnyWindowHandle) {
+    cx.defer(move |cx| {
+        let key = window_key_for_handle(cx, handle);
+        let _ = handle.update(cx, |_root, window, cx| {
+            if key.is_none_or(|key| user_close(window, cx, key)) {
+                window.remove_window();
             }
-            // The OS is closing it: run the same teardown as `close_window`,
-            // without asking GPUI to remove a window it is already removing.
-            let entry = if cx.has_global::<DesktopWindowsGlobal>() {
-                cx.global_mut::<DesktopWindowsGlobal>().0.remove(key)
-            } else {
-                None
-            };
-            if let Some(entry) = entry {
-                finish_close(cx, key, entry, false);
-            }
-            return true;
-        }
-        last_request.set(Some(std::time::Instant::now()));
-        emit_close_requested(cx, window, key);
-        false
+        });
     });
 }
 

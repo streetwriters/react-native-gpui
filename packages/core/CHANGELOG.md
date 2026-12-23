@@ -10,6 +10,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - A `TextInput` with `secureTextEntry` draws a bullet for each character. It drew the text itself. Copy and Cut do nothing in one and are disabled in its menu, an input method is given the bullets, and a change of `secureTextEntry` shows at once.
 - `caretHidden` hides the caret and nothing else. An input with it took no text at all.
 - A read-only `TextInput` shows its selection.
+- Close in the application menu, and its shortcut, ask the window the way its close button does: a `closeRequested` listener can keep it open. They closed it without asking, losing unsaved work.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

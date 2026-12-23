@@ -625,7 +625,7 @@ Returns only whether the window has focus, so it does not re-render when the win
 
 ## Closing a window
 
-While a `closeRequested` listener is attached, the window's close button no longer closes it. Your listener runs instead, and you decide what happens, for example to ask about unsaved changes:
+While a `closeRequested` listener is attached, the window's close button, and Close in the menu with its shortcut, no longer close it. Your listener runs instead, and you decide what happens, for example to ask about unsaved changes:
 
 ```tsx
 useEffect(() => {
