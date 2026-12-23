@@ -1189,6 +1189,8 @@ impl RNNodeView {
                 .push(cx.on_blur(&handle, window, move |this, window, cx| {
                     if is_text_input {
                         this.stop_caret_blink();
+                        this.input_mut().end_composition();
+                        this.sync_input_paragraph();
                         cx.notify();
                     }
                     if is_text_input {
@@ -4316,6 +4318,9 @@ impl Render for RNNodeView {
             element = element.child(gradient);
         }
         let mut text_overlay = None;
+        if self.component == "TextInput" {
+            crate::builtins::textinput::input::settle_replaced_text(self, window, cx);
+        }
         if let Some(paragraph) = &self.paragraph {
             let mut scaled_paragraph = paragraph.clone();
             scaled_paragraph.shadow_dx *= scale_x;

@@ -73,6 +73,9 @@ const TextInput = React.forwardRef(function GPUITextInput(props, ref) {
     defaultValue == null ? '' : String(defaultValue),
   );
   const text = value == null ? uncontrolledValue : String(value);
+  // Native ignores a text older than its latest edit, so it has to know which
+  // edit this one follows.
+  const [mostRecentEventCount, setMostRecentEventCount] = React.useState(0);
   const nativeRef = React.useRef(null);
   const focusedRef = React.useRef(false);
 
@@ -86,6 +89,7 @@ const TextInput = React.forwardRef(function GPUITextInput(props, ref) {
       if (value == null) setUncontrolledValue(nextText);
       onChangeText?.(nextText);
       onChange?.(event);
+      setMostRecentEventCount(event.nativeEvent.eventCount);
     },
     [onChange, onChangeText, value],
   );
@@ -135,6 +139,7 @@ const TextInput = React.forwardRef(function GPUITextInput(props, ref) {
       {...nativeProps}
       ref={nativeRef}
       text={text}
+      mostRecentEventCount={mostRecentEventCount}
       selection={selection}
       multiline={multiline}
       editable={readOnly !== undefined ? !readOnly : editable}

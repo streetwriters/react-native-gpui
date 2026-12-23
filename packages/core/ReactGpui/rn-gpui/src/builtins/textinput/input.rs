@@ -397,8 +397,22 @@ pub(crate) fn reconcile_selection(
     } else if initialize {
         text.len()..text.len()
     } else {
-        current.start.min(text.len())..current.end.min(text.len())
+        text.floor_char_boundary(current.start)..text.floor_char_boundary(current.end)
     }
+}
+
+/// The selection once JS replaced `old` with `new`: a caret keeps its distance
+/// from the end, as on iOS, so typing goes on where it was when the app formats
+/// or filters what is typed.
+fn selection_after_replace(old: &str, new: &str, selection: &Range<usize>) -> Range<usize> {
+    if !selection.is_empty() {
+        return reconcile_selection(new, selection.clone(), None, false);
+    }
+    let from_end = old[old.floor_char_boundary(selection.end)..]
+        .encode_utf16()
+        .count();
+    let caret = byte_at_utf16(new, new.encode_utf16().count().saturating_sub(from_end));
+    caret..caret
 }
 
 pub(crate) fn should_apply_text_update(native_event_count: i32, props_event_count: i32) -> bool {
@@ -410,8 +424,8 @@ fn utf16_range(text: &str, range: Range<usize>) -> Range<usize> {
 }
 
 fn selected_range(this: &RNNodeView) -> Range<usize> {
-    this.input().selection.start.min(this.input().text.len())
-        ..this.input().selection.end.min(this.input().text.len())
+    let input = this.input();
+    reconcile_selection(&input.text, input.selection.clone(), None, false)
 }
 
 fn replacement_range(
@@ -504,6 +518,7 @@ fn clear_text_state(
 fn emit_change(this: &mut RNNodeView, window: &mut Window, cx: &mut Context<RNNodeView>) {
     this.input_mut().event_count += 1;
     this.input_mut().selection_anchor = None;
+    this.input_mut().held_text = None;
     let scrolled_from = this.input().scroll_y;
     keep_caret_visible(this, window);
     let text = this.input().text.clone();
@@ -635,6 +650,34 @@ fn emit_content_size(this: &mut RNNodeView, window: &mut Window, cx: &mut Contex
     }
 }
 
+/// Brings the scroll offset and the reported content size in line with a text
+/// JS set.
+pub(crate) fn settle_replaced_text(
+    this: &mut RNNodeView,
+    window: &mut Window,
+    cx: &mut Context<RNNodeView>,
+) {
+    if !std::mem::take(&mut this.input_mut().text_replaced) {
+        return;
+    }
+    if this
+        .focus_handle
+        .as_ref()
+        .is_some_and(|handle| handle.is_focused(window))
+    {
+        keep_caret_visible(this, window);
+    } else {
+        this.input_mut().scroll_x = 0.0;
+        this.input_mut().scroll_y = 0.0;
+    }
+    cx.defer_in(window, |this, window, cx| {
+        emit_content_size(this, window, cx);
+        if let Some(store) = store_from(cx) {
+            store.read(cx).frame_hook.arm(window);
+        }
+    });
+}
+
 pub(crate) fn keep_caret_visible(this: &mut RNNodeView, window: &mut Window) {
     if this.input().multiline {
         this.input_mut().scroll_x = 0.0;
@@ -733,7 +776,8 @@ impl EntityInputHandler for RNNodeView {
     }
 
     fn unmark_text(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        self.input_mut().marked = None;
+        self.input_mut().end_composition();
+        self.sync_input_paragraph();
         cx.notify();
     }
 
@@ -917,7 +961,8 @@ impl EntityInputHandler for RNNodeView {
 mod tests {
     use super::{
         byte_at_utf16, clear_text_state, input_scroll_offset, reconcile_selection,
-        replace_marked_text, replace_plain_text, should_apply_text_update, utf16_at_byte,
+        replace_marked_text, replace_plain_text, selection_after_replace, should_apply_text_update,
+        utf16_at_byte,
     };
 
     #[test]
@@ -1014,6 +1059,17 @@ mod tests {
         assert_eq!(reconcile_selection("hello", 4..4, Some(1..3), false), 1..3);
         assert_eq!(reconcile_selection("hello", 0..0, None, true), 5..5);
         assert_eq!(reconcile_selection("hi", 4..4, None, false), 2..2);
+        assert_eq!(reconcile_selection("日本", 2..4, None, false), 0..3);
+    }
+
+    #[test]
+    fn a_caret_keeps_its_distance_from_the_end_when_js_replaces_the_text() {
+        assert_eq!(selection_after_replace("1234", "1,234", &(4..4)), 5..5);
+        assert_eq!(selection_after_replace("ab1cd", "abcd", &(3..3)), 2..2);
+        assert_eq!(selection_after_replace("ab", "日本", &(2..2)), 6..6);
+        assert_eq!(selection_after_replace("abc", "😀", &(2..2)), 0..0);
+        assert_eq!(selection_after_replace("abc", "", &(1..1)), 0..0);
+        assert_eq!(selection_after_replace("abc", "é", &(1..3)), 0..2);
     }
 
     #[test]
@@ -1097,6 +1153,10 @@ pub(crate) struct TextInputState {
     pub(crate) marked: Option<std::ops::Range<usize>>,
     pub(crate) event_count: i32,
     pub(crate) caret_visible: bool,
+    /// The text JS set during a composition, applied once that ends.
+    pub(crate) held_text: Option<String>,
+    /// JS replaced the text since the last frame.
+    pub(crate) text_replaced: bool,
 }
 
 impl TextInputState {
@@ -1125,7 +1185,25 @@ impl TextInputState {
         marked: None,
         event_count: 0,
         caret_visible: false,
+        held_text: None,
+        text_replaced: false,
     };
+
+    fn replace_text(&mut self, text: String) {
+        self.selection = selection_after_replace(&self.text, &text, &self.selection);
+        self.selection_anchor = None;
+        self.marked = None;
+        self.text = text;
+        self.text_replaced = true;
+    }
+
+    /// Keeps the text composed so far and forgets that it was being composed.
+    pub(crate) fn end_composition(&mut self) {
+        self.marked = None;
+        if let Some(text) = self.held_text.take() {
+            self.replace_text(text);
+        }
+    }
 }
 
 /// `core-private:` this reads and writes `RNNodeView`'s input fields directly.
@@ -1181,11 +1259,18 @@ pub(crate) fn placeholder_color(requested: u32) -> u32 {
 
 pub(crate) fn apply_update(this: &mut RNNodeView, op: &rn_gpui_sys::ffi::MountOp) {
     let next = TextInputProps::from_json(&op.extension_props_json);
-    if should_apply_text_update(this.input().event_count, next.event_count)
-        && next.text != this.input().text
-    {
-        this.input_mut().text.clone_from(&next.text);
-        this.input_mut().marked = None;
+    if should_apply_text_update(this.input().event_count, next.event_count) {
+        let input = this.input_mut();
+        input.held_text = None;
+        if next.text != input.text {
+            // The input method would insert the whole composition again after a
+            // text that already holds a part of it.
+            if input.marked.is_some() && !next.text.is_empty() {
+                input.held_text = Some(next.text);
+            } else {
+                input.replace_text(next.text);
+            }
+        }
     }
     this.input_mut().placeholder = next.placeholder;
     this.input_mut().selection_color = next.selection_color;
