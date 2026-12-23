@@ -16,6 +16,10 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - The caret, the selection and an input method's candidate window follow the drawn text in a multiline `TextInput`, over wrapped rows and blank lines. Text being composed is underlined.
 - A blank line in `Text` and `TextInput` is as tall as the others.
 - A line break pasted into a single-line `TextInput` becomes a space.
+- An `ArrayBuffer`, typed array or `Blob` sent with `fetch` or `XMLHttpRequest` arrives as it was. Its bytes were read after they had been freed.
+- The body of a `fetch` response is freed when JavaScript lets go of its `Blob`. Every response stayed in memory until the app quit.
+- `XMLHttpRequest.timeout` is in milliseconds. It was read as seconds.
+- An object a native module returns keeps the names of its properties when they are not ASCII.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

@@ -108,7 +108,9 @@ jsi::Value jsiValueFromNodeValue(jsi::Runtime& rt, const NodeValue& value) {
       jsi::Object object(rt);
       for (const auto& child : value.children) {
         object.setProperty(
-            rt, child.first.c_str(), jsiValueFromNodeValue(rt, child.second));
+            rt,
+            jsi::PropNameID::forUtf8(rt, child.first),
+            jsiValueFromNodeValue(rt, child.second));
       }
       return jsi::Value(rt, object);
     }
@@ -168,13 +170,12 @@ nodeFromJsValue(jsi::Runtime& rt, uint32_t scope, const jsi::Value& value) {
     const uint32_t node = dynamic_node_new(scope, DynamicObject);
     const jsi::Array names = object.getPropertyNames(rt);
     for (size_t index = 0; index < names.size(rt); ++index) {
-      const std::string key =
-          names.getValueAtIndex(rt, index).asString(rt).utf8(rt);
+      const jsi::String name = names.getValueAtIndex(rt, index).asString(rt);
       dynamic_node_append(
           scope,
           node,
-          nodeFromJsValue(rt, scope, object.getProperty(rt, key.c_str())),
-          key);
+          nodeFromJsValue(rt, scope, object.getProperty(rt, name)),
+          name.utf8(rt));
     }
     return node;
   }

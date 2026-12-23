@@ -23,6 +23,48 @@ http::BlobReference blobReference(jsi::Runtime& rt, const jsi::Object& value) {
       value.getProperty(rt, "size").asNumber());
   return reference;
 }
+
+/// Held by every JS Blob of one id, so the bytes go when the last is collected.
+class BlobCollector final : public jsi::HostObject {
+ public:
+  explicit BlobCollector(std::string blobId) : blobId_(std::move(blobId)) {}
+  ~BlobCollector() override {
+    eraseBlob(blobId_);
+  }
+
+ private:
+  std::string blobId_;
+};
+
+/// React Native's `BlobManager` asks this function for a blob's collector.
+void installBlobCollector(jsi::Runtime& rt) {
+  constexpr auto name = "__blobCollectorProvider";
+  if (rt.global().hasProperty(rt, name)) {
+    return;
+  }
+  rt.global().setProperty(
+      rt,
+      name,
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(rt, name),
+          1,
+          [](jsi::Runtime& runtime,
+             const jsi::Value& /*thisValue*/,
+             const jsi::Value* args,
+             size_t count) -> jsi::Value {
+            if (count < 1 || !args[0].isString()) {
+              return jsi::Value::null();
+            }
+            auto blobId = args[0].getString(runtime).utf8(runtime);
+            const auto size = blobSize(blobId);
+            auto collector = jsi::Object::createFromHostObject(
+                runtime, std::make_shared<BlobCollector>(std::move(blobId)));
+            // Without it the engine sees a small object and is in no hurry.
+            collector.setExternalMemoryPressure(runtime, size);
+            return collector;
+          }));
+}
 } // namespace
 
 BlobModule::BlobModule(std::shared_ptr<CallInvoker> jsInvoker)
@@ -37,9 +79,12 @@ jsi::Object BlobModule::getConstants(jsi::Runtime& rt) {
   return constants;
 }
 
-void BlobModule::addNetworkingHandler(jsi::Runtime& /*rt*/) {}
+void BlobModule::addNetworkingHandler(jsi::Runtime& rt) {
+  installBlobCollector(rt);
+}
 
-void BlobModule::addWebSocketHandler(jsi::Runtime& /*rt*/, double socketId) {
+void BlobModule::addWebSocketHandler(jsi::Runtime& rt, double socketId) {
+  installBlobCollector(rt);
   setBlobWebSocketHandler(static_cast<int32_t>(socketId), true);
 }
 
@@ -85,6 +130,7 @@ void BlobModule::createFromParts(
       throw jsi::JSError(rt, "Unsupported Blob part type");
     }
   }
+  installBlobCollector(rt);
   storeBlob(std::move(blobId), std::move(bytes));
 }
 
@@ -109,6 +155,12 @@ std::optional<std::string> readBlob(
   const auto available = static_cast<uint64_t>(it->second.size()) - offset;
   const auto length = std::min(size, available);
   return it->second.substr(static_cast<size_t>(offset), static_cast<size_t>(length));
+}
+
+size_t blobSize(const std::string& blobId) {
+  std::lock_guard lock(blobMutex);
+  auto it = blobs.find(blobId);
+  return it == blobs.end() ? 0 : it->second.size();
 }
 
 void eraseBlob(const std::string& blobId) {

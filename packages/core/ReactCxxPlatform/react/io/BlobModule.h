@@ -2,6 +2,7 @@
 
 #include <FBReactNativeSpec/FBReactNativeSpecJSI.h>
 #include <react/http/IHttpClient.h>
+#include <cstddef>
 #include <optional>
 #include <string>
 
@@ -25,6 +26,7 @@ std::optional<std::string> readBlob(
     const std::string& blobId,
     uint64_t offset,
     uint64_t size);
+size_t blobSize(const std::string& blobId);
 void eraseBlob(const std::string& blobId);
 void setBlobWebSocketHandler(int32_t socketId, bool enabled);
 bool isBlobWebSocketHandler(int32_t socketId);
