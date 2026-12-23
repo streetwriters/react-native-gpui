@@ -22,6 +22,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - An object a native module returns keeps the names of its properties when they are not ASCII.
 - A `Text` inside a `Text` gets its own `onPress` and pointer events, so a link in a paragraph can be pressed. The outer `Text` got them all.
 - HTTPS and secure WebSocket connections trust the system's certificates on Windows, including those a company installs, and on Linux read them from the place the distribution keeps them (or `SSL_CERT_FILE`).
+- Tasks queued for the same time run in the order they were added, and changing the computer's clock no longer holds back or rushes timers.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

@@ -72,8 +72,8 @@ void TaskDispatchThread::runAsync(
   if (!running_) {
     return;
   }
-  auto dispatchTime = std::chrono::system_clock::now() + delayMs;
-  queue_.emplace(dispatchTime, std::move(task));
+  auto dispatchTime = std::chrono::steady_clock::now() + delayMs;
+  queue_.emplace(dispatchTime, nextSequence_++, std::move(task));
   loopCv_.notify_one();
 }
 
@@ -122,13 +122,13 @@ void TaskDispatchThread::loop() noexcept {
     loopCv_.wait(lock, [&]() { return !running_ || !queue_.empty(); });
 
     while (!queue_.empty()) {
-      auto task = queue_.top();
-      auto now = std::chrono::system_clock::now();
+      const auto dispatchTime = queue_.top().dispatchTime;
+      auto now = std::chrono::steady_clock::now();
 
       if (running_) {
-        if (task.dispatchTime > now) {
+        if (dispatchTime > now) {
           // Wait until the scheduled task time, if delayed
-          loopCv_.wait_until(lock, task.dispatchTime);
+          loopCv_.wait_until(lock, dispatchTime);
           continue;
         }
       } else {
@@ -139,12 +139,16 @@ void TaskDispatchThread::loop() noexcept {
 
       // We should check whether the task thread is still running at this
       // point (which may not anymore be the case since the previous check)
+      // Taken off the queue first: another task can become the earliest while
+      // this one runs.
+      auto fn = queue_.top().fn;
+      queue_.pop();
       if (running_) {
         lock.unlock();
-        task.fn();
+        fn();
+        fn = nullptr;
         lock.lock();
       }
-      queue_.pop();
     }
   }
 

@@ -24,7 +24,7 @@ namespace facebook::react {
 class TaskDispatchThread {
  public:
   using TaskFn = std::function<void()>;
-  using TimePoint = std::chrono::time_point<std::chrono::system_clock>;
+  using TimePoint = std::chrono::time_point<std::chrono::steady_clock>;
 
   TaskDispatchThread(std::string_view threadName = "", int priorityOffset = 0) noexcept;
 
@@ -48,14 +48,19 @@ class TaskDispatchThread {
  protected:
   struct Task {
     TimePoint dispatchTime;
+    // Tasks due at the same time run in the order they were added.
+    uint64_t sequence;
     TaskFn fn;
 
-    Task(TimePoint dispatchTime, TaskFn &&fn) : dispatchTime(dispatchTime), fn(std::move(fn)) {}
+    Task(TimePoint dispatchTime, uint64_t sequence, TaskFn &&fn)
+        : dispatchTime(dispatchTime), sequence(sequence), fn(std::move(fn))
+    {
+    }
 
     bool operator<(const Task &other) const
     {
       // Have the earliest tasks be at the front of the queue.
-      return dispatchTime > other.dispatchTime;
+      return dispatchTime != other.dispatchTime ? dispatchTime > other.dispatchTime : sequence > other.sequence;
     }
   };
 
@@ -64,6 +69,7 @@ class TaskDispatchThread {
   std::mutex mutex_;
   std::condition_variable loopCv_;
   std::priority_queue<Task> queue_;
+  uint64_t nextSequence_{0};
   std::atomic<bool> running_{true};
   std::string threadName_;
   std::thread thread_;
