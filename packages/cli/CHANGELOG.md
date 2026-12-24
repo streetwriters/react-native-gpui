@@ -8,6 +8,7 @@ All notable changes to `@react-native-gpui/cli` are listed here. Each version's 
 - `package-desktop` writes `index.bundle.map` next to the packages, and `run-desktop --release` next to the bundle. It leads from the bytecode offsets in a crash report to the source files.
 - Autolink adds the four crates GPUI patches to an app's `[patch.crates-io]`. Apps missed the fix for a panic on a failed EGL call on Linux, and the one for hovering through accessibility on macOS.
 - A new app starts from the `Cargo.lock` core is tested with, not from the newest version of each crate.
+- `desktop.json` accepts `window.viewRetention`.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

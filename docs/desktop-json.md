@@ -22,7 +22,7 @@ The `$schema` line gives your editor completion and validation.
 
 `npx react-native run-desktop` records `desktop.json` in the build, and the app's window options reach the running app on every rebuild. You do not have to run `init-desktop` again or edit `desktop/src/main.rs`.
 
-These keys apply: `window.title`, `width`, `height`, `position`, `resizable`, `restoreState`, `titleBar`, `background`, `windowButtons`, `shadow`, `trafficLightPosition`, `cornerRadius`, `windowControlsPosition` and `menuBar`, plus `accessory`.
+These keys apply: `window.title`, `width`, `height`, `position`, `resizable`, `restoreState`, `titleBar`, `background`, `windowButtons`, `shadow`, `trafficLightPosition`, `cornerRadius`, `windowControlsPosition`, `viewRetention` and `menuBar`, plus `accessory`.
 
 A call on the config in `main.rs` after `DesktopAppConfig::from_env_with_defaults(...)`, such as `.title_bar(...)` or `.window_size(...)`, replaces the value from `desktop.json`. `RN_GPUI_WIDTH` and `RN_GPUI_HEIGHT` still win over the size. The other keys (`productName`, `identifier`, `icon`, `urlSchemes`, `singleInstance`, `devMenu`, `tray`, `bundle`) take effect through packaging, or through the `main.rs` that `init-desktop` writes.
 
@@ -221,6 +221,16 @@ What shows through the window. See [Transparent windows](desktop-windows#transpa
 | Type      |
 | --------- |
 | `'opaque' | 'transparent' | 'blurred' | 'mica'` |
+
+---
+
+### `viewRetention`
+
+Whether a view that did not change is drawn from what it drew on the last frame. Defaults to `true`, and applies to every window. If a window shows something out of date, set it to `false` and [report it](https://github.com/streetwriters/react-native-gpui/issues): every frame is then drawn from scratch, which costs more processor time.
+
+| Type      |
+| --------- |
+| `boolean` |
 
 ---
 

@@ -823,6 +823,9 @@ pub struct DesktopAppConfig {
     pub window_buttons: bool,
     /// Whether the window has the system shadow.
     pub shadow: bool,
+    /// Whether GPUI draws a view that did not change from its last frame. Off,
+    /// every frame is drawn from scratch.
+    pub view_retention: bool,
     /// Whether the Dev Menu is available. `None` follows the build: on in a
     /// debug build, off in a release build.
     pub dev_menu: Option<bool>,
@@ -873,6 +876,7 @@ impl DesktopAppConfig {
             background: WindowBackground::Opaque,
             window_buttons: true,
             shadow: true,
+            view_retention: true,
             dev_menu: None,
             accessory: false,
             tray: None,
@@ -940,6 +944,9 @@ impl DesktopAppConfig {
         }
         if let Some(shadow) = flag("shadow") {
             self.shadow = shadow;
+        }
+        if let Some(retain) = flag("viewRetention") {
+            self.view_retention = retain;
         }
         if let (Some(x), Some(y)) = (
             number(&window["trafficLightPosition"]["x"]),
@@ -1187,6 +1194,10 @@ pub fn run_with(mut config: DesktopAppConfig) {
         panic!("RN_GPUI_TEST_DRIVER is enabled, but this app was not built with --features test-driver");
     }
     startup_trace("main entered");
+    // GPUI reads it as each window opens. The variable wins when it is set.
+    if !config.view_retention && std::env::var_os("GPUI_VIEW_RETENTION").is_none() {
+        std::env::set_var("GPUI_VIEW_RETENTION", "0");
+    }
     rn_gpui_sys::note_main_thread();
     rn_gpui_module::note_main_thread();
     let smoke = smoke_enabled();
