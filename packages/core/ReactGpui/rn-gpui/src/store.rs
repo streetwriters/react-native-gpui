@@ -699,6 +699,9 @@ impl ViewStore {
             }
         }
         let anchors = self.capture_scroll_anchors(cx);
+        // Parents whose children changed. A snapshot copies the list of them, so
+        // without an observer to show it to, it is taken once per batch.
+        let mut changed_parents = HashSet::new();
         for op in batch.ops.iter() {
             match op.kind {
                 MountKind::Create | MountKind::Update => {
@@ -820,7 +823,11 @@ impl ViewStore {
                             cx,
                         );
                         let parent_ref = parent.downgrade();
-                        let previous_children = parent.read(cx).child_tags();
+                        let previous_children = if observers.is_empty() {
+                            Vec::new()
+                        } else {
+                            parent.read(cx).child_tags()
+                        };
                         parent.update(cx, |parent, cx| {
                             parent.insert_child(index, op.tag, child.clone());
                             cx.notify();
@@ -828,10 +835,12 @@ impl ViewStore {
                         child.update(cx, |child, _cx| {
                             child.set_parent(Some(parent_ref), Some(op.parent_tag))
                         });
-                        // `on_insert` sees the tree with the splice applied, so
-                        // both the parent and the child are re-recorded first.
-                        self.record_subtree_nodes(&[op.parent_tag, op.tag], cx);
-                        {
+                        self.record_subtree_nodes(&[op.tag], cx);
+                        if observers.is_empty() {
+                            changed_parents.insert(op.parent_tag);
+                        } else {
+                            // `on_insert` sees the tree with the splice applied.
+                            self.record_subtree_nodes(&[op.parent_tag], cx);
                             let inserted = child.read(cx).component_node_shallow();
                             for observer in &observers {
                                 let tree = self.tree_view(cx);
@@ -903,7 +912,11 @@ impl ViewStore {
                             parent.remove_child(op.tag);
                             cx.notify();
                         });
-                        self.record_subtree_nodes(&[op.parent_tag], cx);
+                        if observers.is_empty() {
+                            changed_parents.insert(op.parent_tag);
+                        } else {
+                            self.record_subtree_nodes(&[op.parent_tag], cx);
+                        }
                     } else if let Some(root) = self.roots.get(&surface_id).cloned() {
                         self.remove_native_surface_from_ancestors(surface_id, op.tag, None, cx);
                         // The app's whole tree leaving its surface is what a blank
@@ -1031,6 +1044,9 @@ impl ViewStore {
                     }),
                 );
             }
+        }
+        for tag in changed_parents {
+            self.record_subtree_nodes(&[tag], cx);
         }
         self.restore_scroll_anchors(anchors, cx);
         for observer in &observers {
@@ -2943,7 +2959,14 @@ impl SurfaceRootView {
     }
 
     pub fn remove_child(&mut self, tag: i32) {
-        self.children.retain(|(child_tag, _)| *child_tag != tag);
+        // React removes children from the last to the first.
+        if let Some(index) = self
+            .children
+            .iter()
+            .rposition(|(child_tag, _)| *child_tag == tag)
+        {
+            self.children.remove(index);
+        }
     }
 
     /// Drops every child and the count that went with them.

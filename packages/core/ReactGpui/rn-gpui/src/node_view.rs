@@ -35,6 +35,11 @@ fn debug_render_counts_enabled() -> bool {
     *ENABLED.get_or_init(|| std::env::var_os("RN_GPUI_DEBUG_RENDER_COUNTS").is_some())
 }
 
+fn debug_a11y_tree() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var_os("RN_GPUI_DEBUG_A11Y_TREE").is_some())
+}
+
 fn elapsed_since_first_render_ms() -> u128 {
     static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
     START
@@ -1761,7 +1766,14 @@ impl RNNodeView {
     }
 
     pub fn remove_child(&mut self, tag: i32) {
-        self.children.retain(|(child_tag, _)| *child_tag != tag);
+        // React removes children from the last to the first.
+        if let Some(index) = self
+            .children
+            .iter()
+            .rposition(|(child_tag, _)| *child_tag == tag)
+        {
+            self.children.remove(index);
+        }
     }
 
     /// Whether any node in this subtree, this one included, renders a native
@@ -3373,7 +3385,7 @@ impl Render for RNNodeView {
                     .emit_device_event_bool("screenReaderChanged", accessibility_active);
             }
         }
-        if std::env::var_os("RN_GPUI_DEBUG_A11Y_TREE").is_some()
+        if debug_a11y_tree()
             && !A11Y_TREE_DUMP_COMPLETE.load(Ordering::Relaxed)
             && A11Y_TREE_DUMP_SCHEDULED
                 .compare_exchange(false, true, Ordering::Relaxed, Ordering::Relaxed)
@@ -3796,7 +3808,7 @@ impl Render for RNNodeView {
                     .collect::<Vec<_>>(),
             );
             #[cfg(feature = "visual-capture")]
-            if std::env::var_os("RN_GPUI_DEBUG_A11Y_TREE").is_some() {
+            if debug_a11y_tree() {
                 let snapshot = serde_json::json!({
                     "tag": accessibility_tag,
                     "id": accessibility.test_id,

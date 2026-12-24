@@ -59,6 +59,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - `window.viewRetention: false` in `desktop.json` draws every frame from scratch, for a window that shows something out of date.
 - `requestAnimationFrame` runs at 60 Hz on Windows; it ran at about 33. Timeouts shorter than a frame take the time asked for on every system: on Windows `setTimeout(…, 0)` and `setTimeout(…, 5)` both took 30 ms.
 - On Windows an app no longer wakes every two seconds to read the accessibility settings, and hears of a change at once.
+- Adding or removing thousands of children of one view takes time in step with their number: for 8,000 of them, a third of the time to add and an eighth to remove (debug build).
 
 ## 0.87.0-alpha.6 - 2026-11-30
 
