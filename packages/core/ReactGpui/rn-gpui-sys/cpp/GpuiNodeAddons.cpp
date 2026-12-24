@@ -6,6 +6,7 @@
 // includes a Hermes header.
 #include "GpuiNodeAddons.h"
 #include "GpuiJsEngine.h"
+#include "rn-gpui-sys/src/lib.rs.h" // cxx bridge
 
 #include <ReactCommon/CallInvoker.h>
 #include <jsi/jsi.h>
