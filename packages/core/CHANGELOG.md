@@ -58,6 +58,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - An older Rust compiler stops with the version it needs, 1.98.
 - `window.viewRetention: false` in `desktop.json` draws every frame from scratch, for a window that shows something out of date.
 - `requestAnimationFrame` runs at 60 Hz on Windows; it ran at about 33. Timeouts shorter than a frame take the time asked for on every system: on Windows `setTimeout(…, 0)` and `setTimeout(…, 5)` both took 30 ms.
+- On Windows an app no longer wakes every two seconds to read the accessibility settings, and hears of a change at once.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

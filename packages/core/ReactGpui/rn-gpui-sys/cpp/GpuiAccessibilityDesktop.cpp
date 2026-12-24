@@ -1,7 +1,7 @@
 // Accessibility settings on Windows and Linux: the same C entry points
 // GpuiAccessibilityMac.mm provides, backed by SystemParametersInfo and the
-// registry on Windows, and gsettings on Linux. Neither OS pushes a change to
-// an application that is not a window, so a thread re-reads the settings.
+// registry on Windows, and gsettings on Linux. A thread reads them again when
+// Windows announces a change, and every two seconds on Linux.
 
 #include <atomic>
 #include <chrono>
@@ -48,12 +48,15 @@ bool readIncreaseContrast() {
       (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0;
 }
 
+constexpr const wchar_t* kPersonalizeKey =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+
 bool readReduceTransparency() {
   DWORD enabled = 1;
   DWORD size = sizeof(enabled);
   const LSTATUS status = RegGetValueW(
       HKEY_CURRENT_USER,
-      L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+      kPersonalizeKey,
       L"EnableTransparency",
       RRF_RT_REG_DWORD,
       nullptr,
@@ -107,12 +110,43 @@ bool readReduceTransparency() {
 
 #endif
 
+// Reports each setting that differs from the last time it was read.
+class Settings {
+ public:
+  void update() {
+    changed("reduceMotionChanged", reduceMotion_, readReduceMotion());
+    changed("screenReaderChanged", screenReader_, readScreenReader());
+    changed(
+        "darkerSystemColorsChanged", increaseContrast_, readIncreaseContrast());
+    changed(
+        "reduceTransparencyChanged",
+        reduceTransparency_,
+        readReduceTransparency());
+  }
+
+ private:
+  static void changed(const char* name, bool& last, bool now) {
+    if (now != last) {
+      last = now;
+      rn_gpui_accessibility_setting_changed(name, now);
+    }
+  }
+
+  bool reduceMotion_ = readReduceMotion();
+  bool screenReader_ = readScreenReader();
+  bool increaseContrast_ = readIncreaseContrast();
+  bool reduceTransparency_ = readReduceTransparency();
+};
+
 struct Observer {
   std::mutex mutex;
   std::condition_variable wake;
   std::thread thread;
   bool stopping = false;
   bool running = false;
+#if defined(_WIN32)
+  HANDLE stop = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+#endif
 };
 
 Observer& observer() {
@@ -120,36 +154,100 @@ Observer& observer() {
   return instance;
 }
 
+#if defined(_WIN32)
+
+LRESULT CALLBACK
+settingsWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+  if (message == WM_SETTINGCHANGE) {
+    if (auto* settings = reinterpret_cast<Settings*>(
+            GetWindowLongPtrW(window, GWLP_USERDATA))) {
+      settings->update();
+    }
+  }
+  return DefWindowProcW(window, message, wParam, lParam);
+}
+
 void observe() {
-  auto& state = observer();
-  bool reduceMotion = readReduceMotion();
-  bool screenReader = readScreenReader();
-  bool increaseContrast = readIncreaseContrast();
-  bool reduceTransparency = readReduceTransparency();
-  const auto changed = [](const char* name, bool& last, bool now) {
-    if (now != last) {
-      last = now;
-      rn_gpui_accessibility_setting_changed(name, now);
+  Settings settings;
+  // WM_SETTINGCHANGE goes to top-level windows only, hidden ones included.
+  WNDCLASSW windowClass{};
+  windowClass.lpfnWndProc = settingsWindowProc;
+  windowClass.hInstance = GetModuleHandleW(nullptr);
+  windowClass.lpszClassName = L"RnGpuiAccessibilitySettings";
+  RegisterClassW(&windowClass);
+  HWND window = CreateWindowExW(
+      WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+      windowClass.lpszClassName,
+      L"",
+      WS_POPUP,
+      0,
+      0,
+      0,
+      0,
+      nullptr,
+      nullptr,
+      windowClass.hInstance,
+      nullptr);
+  if (window != nullptr) {
+    SetWindowLongPtrW(
+        window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&settings));
+  }
+
+  // Transparency has no system parameter: its registry key is watched.
+  HKEY key = nullptr;
+  HANDLE keyChanged = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  RegOpenKeyExW(HKEY_CURRENT_USER, kPersonalizeKey, 0, KEY_NOTIFY, &key);
+  const auto watchKey = [&] {
+    if (key != nullptr) {
+      RegNotifyChangeKeyValue(
+          key, FALSE, REG_NOTIFY_CHANGE_LAST_SET, keyChanged, TRUE);
     }
   };
-  std::unique_lock<std::mutex> lock(state.mutex);
-  while (!state.stopping) {
-    if (state.wake.wait_for(
-            lock, std::chrono::seconds(2), [&] { return state.stopping; })) {
+  watchKey();
+  // A change made before the window and the watch were there.
+  settings.update();
+
+  const HANDLE events[] = {observer().stop, keyChanged};
+  while (true) {
+    const DWORD woken =
+        MsgWaitForMultipleObjects(2, events, FALSE, INFINITE, QS_ALLINPUT);
+    if (woken == WAIT_OBJECT_0 + 1) {
+      watchKey();
+      settings.update();
+    } else if (woken == WAIT_OBJECT_0 + 2) {
+      MSG message;
+      while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+        DispatchMessageW(&message);
+      }
+    } else {
       break;
     }
+  }
+
+  if (key != nullptr) {
+    RegCloseKey(key);
+  }
+  CloseHandle(keyChanged);
+  if (window != nullptr) {
+    DestroyWindow(window);
+  }
+}
+
+#else
+
+void observe() {
+  auto& state = observer();
+  Settings settings;
+  std::unique_lock<std::mutex> lock(state.mutex);
+  while (!state.wake.wait_for(
+      lock, std::chrono::seconds(2), [&] { return state.stopping; })) {
     lock.unlock();
-    changed("reduceMotionChanged", reduceMotion, readReduceMotion());
-    changed("screenReaderChanged", screenReader, readScreenReader());
-    changed(
-        "darkerSystemColorsChanged", increaseContrast, readIncreaseContrast());
-    changed(
-        "reduceTransparencyChanged",
-        reduceTransparency,
-        readReduceTransparency());
+    settings.update();
     lock.lock();
   }
 }
+
+#endif
 
 } // namespace
 
@@ -210,6 +308,9 @@ extern "C" void rn_gpui_stop_accessibility_observing() {
     }
     state.stopping = true;
   }
+#if defined(_WIN32)
+  SetEvent(state.stop);
+#endif
   state.wake.notify_all();
   if (state.thread.joinable()) {
     state.thread.join();
