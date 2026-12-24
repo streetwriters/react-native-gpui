@@ -24,6 +24,13 @@ const RED_2X3 =
 const IMAGE_BASE = 'http://127.0.0.1:18765';
 const PROGRESS_URL = 'http://127.0.0.1:18765/noise.png';
 
+/** Families in order: the first that is installed, then its fallbacks. */
+const FONT_LISTS = [
+  'Georgia, SimSun',
+  'Georgia, MS Gothic',
+  'No Such Font, Georgia, MS Gothic',
+];
+
 export default function CoreComponentsFixture() {
   // Colours are resolved when a style is processed, and an unchanged colour
   // object is not processed again, so the swatches are keyed by the scheme: they
@@ -598,6 +605,15 @@ export default function CoreComponentsFixture() {
           one two three four five six seven eight
         </Text>
         <Text testID="text-layout-log">{textLayout}</Text>
+        {FONT_LISTS.map((fontFamily, index) => (
+          <Text
+            key={fontFamily}
+            testID={`font-list-${index}`}
+            style={{ fontFamily, fontSize: 32, width: 120 }}
+          >
+            直骨a
+          </Text>
+        ))}
         <Text testID="select-text-off" style={styles.selectSample}>
           alpha beta gamma
         </Text>

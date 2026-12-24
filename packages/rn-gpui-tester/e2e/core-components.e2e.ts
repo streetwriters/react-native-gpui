@@ -886,6 +886,22 @@ describe('Text', () => {
     },
   );
 
+  test.runIf(process.platform === 'win32')(
+    'a fontFamily list draws with the first installed family and falls back to the next',
+    async () => {
+      const pictures: string[] = [];
+      for (const index of [0, 1, 2]) {
+        await reveal(`font-list-${index}`);
+        const picture = await app
+          .getByTestId(`font-list-${index}`)
+          .screenshot();
+        pictures.push(picture.toString('base64'));
+      }
+      expect(pictures[0]).not.toBe(pictures[1]);
+      expect(pictures[2]).toBe(pictures[1]);
+    },
+  );
+
   test('text without selectable offers no selection', async () => {
     await reveal('select-text-off');
     await app.setClipboardText('');

@@ -61,6 +61,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - On Windows an app no longer wakes every two seconds to read the accessibility settings, and hears of a change at once.
 - Adding or removing thousands of children of one view takes time in step with their number: for 8,000 of them, a third of the time to add and an eighth to remove (debug build).
 - `App.onQuitRequested()` lets an app ask about unsaved changes when the user chooses Quit in the menu or the tray. Choosing Quit again within three seconds quits.
+- `fontFamily` takes a list, as in CSS: the first installed family draws the text and the others the characters it lacks, so an app can choose the Chinese, Japanese or Korean font that goes with a Latin one. `serif`, `sans-serif` and the `ui-` families work, and bundled `.ttc` font collections are loaded.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

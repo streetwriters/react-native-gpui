@@ -265,7 +265,12 @@ fn remember_font(alias: &str, path: Option<&Path>, bytes: &[u8]) {
 fn supported_font_file(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| matches!(extension.to_ascii_lowercase().as_str(), "ttf" | "otf"))
+        .is_some_and(|extension| {
+            matches!(
+                extension.to_ascii_lowercase().as_str(),
+                "ttf" | "otf" | "ttc" | "otc"
+            )
+        })
 }
 
 fn collect_font_files(directory: &Path, files: &mut Vec<PathBuf>) {
@@ -374,6 +379,12 @@ fn install_custom_font(text_system: &gpui::TextSystem, alias: &str, bytes: &[u8]
         .write()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .insert(alias.to_owned(), family);
+    if let Some(lists) = FONT_LISTS.get() {
+        lists
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clear();
+    }
     remember_font(alias, None, bytes);
     log::info!("registered runtime font {alias}");
     if let Some(service) = TEXT_SERVICE.get() {
@@ -465,6 +476,11 @@ const MONOSPACE_FAMILY: &str = "Menlo";
 const MONOSPACE_FAMILY: &str = "Consolas";
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 const MONOSPACE_FAMILY: &str = "DejaVu Sans Mono";
+
+#[cfg(not(target_os = "linux"))]
+const SERIF_FAMILY: &str = "Times New Roman";
+#[cfg(target_os = "linux")]
+const SERIF_FAMILY: &str = "DejaVu Serif";
 
 /// The nested `Text` the character at `index` belongs to.
 pub(crate) fn nested_tag_at(paragraph: &ParagraphFlat, index: usize) -> Option<i32> {
@@ -582,19 +598,86 @@ pub(crate) fn fragment_text(fragment: &TextFragmentFlat) -> std::borrow::Cow<'_,
     }
 }
 
-fn font_of(fragment: &TextFragmentFlat) -> Font {
-    let family = font_aliases()
+/// The family a `fontFamily` name stands for: a generic one, the one a bundled
+/// font file has, or the name itself.
+fn family_of(name: &str) -> String {
+    match name {
+        "" | "system-ui" | "ui-sans-serif" | "sans-serif" => ".SystemUIFont".to_owned(),
+        "monospace" | "ui-monospace" => MONOSPACE_FAMILY.to_owned(),
+        "serif" | "ui-serif" => SERIF_FAMILY.to_owned(),
+        name => font_aliases()
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(name)
+            .cloned()
+            .unwrap_or_else(|| name.to_owned()),
+    }
+}
+
+type FontList = (String, Option<gpui::FontFallbacks>);
+
+/// The lists of families seen so far, resolved.
+static FONT_LISTS: OnceLock<RwLock<HashMap<String, FontList>>> = OnceLock::new();
+
+/// A comma-separated `fontFamily`, as in CSS: the first family that is
+/// installed, and the others for the characters it does not have.
+fn font_list(list: &str) -> FontList {
+    let lists = FONT_LISTS.get_or_init(Default::default);
+    if let Some(resolved) = lists
         .read()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .get(&fragment.font_family)
-        .cloned()
-        .unwrap_or_else(|| fragment.font_family.clone());
-    let family = match family.as_str() {
-        "" => ".SystemUIFont",
-        "monospace" => MONOSPACE_FAMILY,
-        family => family,
+        .get(list)
+    {
+        return resolved.clone();
+    }
+    let mut families: Vec<String> = list
+        .split(',')
+        .map(|name| name.trim().trim_matches(['"', '\'']))
+        .filter(|name| !name.is_empty())
+        .map(family_of)
+        .collect();
+    let installed = TEXT_SERVICE
+        .get()
+        .map(|service| service.text_system.all_font_names())
+        .unwrap_or_default();
+    let first = first_installed(&families, &installed);
+    let family = if families.is_empty() {
+        family_of("")
+    } else {
+        families.remove(first)
+    };
+    families.retain(|family| !family.starts_with('.'));
+    let resolved = (
+        family,
+        (!families.is_empty()).then(|| gpui::FontFallbacks::from_fonts(families)),
+    );
+    lists
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .insert(list.to_owned(), resolved.clone());
+    resolved
+}
+
+fn first_installed(families: &[String], installed: &[String]) -> usize {
+    families
+        .iter()
+        .position(|family| {
+            family.starts_with('.')
+                || installed
+                    .iter()
+                    .any(|name| name.eq_ignore_ascii_case(family))
+        })
+        .unwrap_or(0)
+}
+
+fn font_of(fragment: &TextFragmentFlat) -> Font {
+    let (family, fallbacks) = if fragment.font_family.contains(',') {
+        font_list(&fragment.font_family)
+    } else {
+        (family_of(&fragment.font_family), None)
     };
     let mut font = font(family);
+    font.fallbacks = fallbacks;
     font.weight = FontWeight(f32::from(fragment.font_weight));
     if fragment.italic {
         font.style = FontStyle::Italic;
@@ -1475,7 +1558,7 @@ fn paint_lines(
 
 #[cfg(test)]
 mod font_name_tests {
-    use super::normalized_font_name;
+    use super::{first_installed, font_list, normalized_font_name};
 
     #[test]
     fn a_windows_font_reference_names_the_family_after_the_hash() {
@@ -1483,6 +1566,18 @@ mod font_name_tests {
             normalized_font_name("/Assets/MaterialIcons-Regular.ttf#Material Icons"),
             normalized_font_name("Material Icons")
         );
+    }
+
+    #[test]
+    fn a_font_list_starts_at_the_first_installed_family() {
+        let families = ["Brand", "georgia", "Arial"].map(String::from);
+        let installed = ["Arial", "Georgia"].map(String::from);
+        assert_eq!(first_installed(&families, &installed), 1);
+        assert_eq!(first_installed(&families, &[]), 0);
+        let (family, fallbacks) = font_list("'No Such Font', \"Nor This\" , ");
+        assert_eq!(family, "No Such Font");
+        assert_eq!(fallbacks.unwrap().fallback_list(), ["Nor This"]);
+        assert_eq!(font_list("No Such Font, system-ui").0, ".SystemUIFont");
     }
 
     #[test]
