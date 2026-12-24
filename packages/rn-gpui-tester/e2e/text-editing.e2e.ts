@@ -172,7 +172,10 @@ test('a drag after a double click selects whole words', async () => {
 
 test('the caret follows the wrapped rows of a multiline input', async () => {
   await input('wrapped').type('aaaa bbbb cccc dddd eeee');
-  await input('wrapped').press('home');
+  // On macOS, Home goes to the start of the text.
+  await input('wrapped').press(
+    process.platform === 'darwin' ? 'mod-left' : 'home',
+  );
   const caret = app.getByTestId('edit-caret');
   const lastRow = Number((await caret.textContent()).split('-')[0]);
   expect(lastRow).toBeGreaterThan(9);
@@ -183,7 +186,8 @@ test('the caret follows the wrapped rows of a multiline input', async () => {
   await caretAt(`${lastRow}-${lastRow}`);
   await input('wrapped').press('mod-a');
   const height = Number(await app.getByTestId('edit-height').textContent());
-  expect(height).toBeGreaterThan(2 * 16 * 1.2);
+  // Two rows or more; a row is 1.19 to 1.5 times the font size.
+  expect(height).toBeGreaterThan(2 * 16 * 1.1);
 });
 
 test('a blank line is as tall as the others', async () => {
