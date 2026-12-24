@@ -87,6 +87,13 @@ void GpuiImageLoader::loadImage(
   rn_gpui_load_image(uri, requestId);
 }
 
+void GpuiImageLoader::loadImageWithHeaders(
+    const std::string& uri,
+    const std::vector<std::pair<std::string, std::string>>& headers,
+    const IImageLoaderOnLoadCallback&& onLoad) {
+  loadImage(imageRequestUri(uri, headers), std::move(onLoad));
+}
+
 void GpuiImageLoader::loadWithProgress(
     const std::string& uri,
     GpuiImageProgress&& progress,

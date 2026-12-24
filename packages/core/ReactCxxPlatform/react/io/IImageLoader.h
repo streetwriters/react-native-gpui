@@ -9,6 +9,8 @@
 
 #include <functional>
 #include <string>
+#include <vector>
+#include <utility>
 
 namespace facebook::react {
 
@@ -25,6 +27,14 @@ class IImageLoader {
   virtual ~IImageLoader() = default;
 
   virtual void loadImage(const std::string &uri, const IImageLoaderOnLoadCallback &&onLoad) = 0;
+
+  virtual void loadImageWithHeaders(
+      const std::string &uri,
+      const std::vector<std::pair<std::string, std::string>> & /*headers*/,
+      const IImageLoaderOnLoadCallback &&onLoad)
+  {
+    loadImage(uri, std::move(onLoad));
+  }
 
   virtual CacheStatus getCacheStatus(const std::string &uri) = 0;
 };

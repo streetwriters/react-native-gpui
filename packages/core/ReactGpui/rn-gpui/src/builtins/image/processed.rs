@@ -48,6 +48,26 @@ fn process(bytes: &[u8], tint: u32, blur: f32) -> anyhow::Result<Arc<RenderImage
     Ok(Arc::new(RenderImage::new(vec![Frame::new(rgba)])))
 }
 
+/// The size in bytes of the versions of `uri`, and whether one failed to load.
+pub(crate) fn held(uri: &str) -> (usize, bool) {
+    let prefix = format!("{uri}|");
+    let entries = cache()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    entries
+        .iter()
+        .filter(|(key, _)| key.starts_with(&prefix))
+        .fold((0, false), |(bytes, failed), (_, entry)| match entry {
+            Entry::Ready(image) => {
+                let size = image.size(0);
+                let pixels = size.width.0.max(0) as usize * size.height.0.max(0) as usize;
+                (bytes + pixels * 4, failed)
+            }
+            Entry::Failed(_) => (bytes, true),
+            Entry::Loading => (bytes, failed),
+        })
+}
+
 /// Drops every version of `uri`.
 pub(crate) fn forget(uri: &str, cx: &mut App) {
     let prefix = format!("{uri}|");

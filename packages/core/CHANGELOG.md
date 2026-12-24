@@ -47,6 +47,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - Native animations advance four times a second instead of sixty while every window is hidden or minimized.
 - Decoded images no view shows are kept up to 64 MB and released after that, or at once when the system runs low on memory. They stayed for the life of the app: after 120 images of 1000×1000, the tester uses 370 MB instead of 1,069 MB.
 - An image is downloaded once instead of twice, and one that failed to load is tried again when it is next shown.
+- `Image` sends the `headers` of its source, as does `Image.getSizeWithHeaders()`, so images behind a sign-in load. With several sources or a `srcSet` it shows the one that fits its size and the display's density, not the first.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

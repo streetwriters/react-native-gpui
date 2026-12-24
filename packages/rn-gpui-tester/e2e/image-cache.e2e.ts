@@ -1,7 +1,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import {
   launchApp,
   expect as desktopExpect,
@@ -13,7 +13,9 @@ const requests = new Map<string, number>();
 
 function picture(side: number) {
   const png = new PNG({ width: side, height: side });
-  png.data.fill(200);
+  for (let at = 0; at < png.data.length; at++) {
+    png.data[at] = at % 4 === 3 ? 255 : 200;
+  }
   return PNG.sync.write(png);
 }
 const small = picture(40);
@@ -26,6 +28,14 @@ const server = http.createServer((request, response) => {
   setTimeout(() => {
     if (name === '/flaky.png' && !recovered) {
       response.writeHead(503).end();
+      return;
+    }
+    if (
+      name === '/private.png' &&
+      Buffer.from(request.headers.authorization ?? '', 'latin1').toString() !==
+        'token é'
+    ) {
+      response.writeHead(401).end();
       return;
     }
     response.writeHead(200, { 'content-type': 'image/png' }).end(small);
@@ -57,6 +67,19 @@ afterAll(async () => {
   server.close();
 });
 
+async function expectDrawn() {
+  await vi.waitFor(async () => {
+    const shot = PNG.sync.read(await app.screenshot());
+    const [image] = await app.query('testID', 'image', true);
+    const scale = shot.width / 1024;
+    const at =
+      (Math.round((image.frame.y + 20) * scale) * shot.width +
+        Math.round((image.frame.x + 20) * scale)) *
+      4;
+    expect(shot.data[at]).toBe(200);
+  });
+}
+
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 test('an image is downloaded once', async () => {
@@ -77,12 +100,20 @@ test('an image that failed is tried again when it is next shown', async () => {
   await pause(1500);
   await app.getByTestId('image-show-flaky').click();
   await desktopExpect(app.getByTestId('image-status')).toHaveText('loaded');
-  const shot = PNG.sync.read(await app.screenshot());
-  const [image] = await app.query('testID', 'image', true);
-  const scale = shot.width / 1024;
-  const at =
-    (Math.round((image.frame.y + 20) * scale) * shot.width +
-      Math.round((image.frame.x + 20) * scale)) *
-    4;
-  expect(shot.data[at]).toBeLessThan(230);
+  await expectDrawn();
+});
+
+test('an image is asked for and drawn with its headers', async () => {
+  await app.getByTestId('image-show-private').click();
+  await desktopExpect(app.getByTestId('image-status')).toHaveText('loaded');
+  await expectDrawn();
+  expect(requests.get('/private.png')).toBe(1);
+});
+
+test('the source for the screen density is the only one loaded', async () => {
+  await app.getByTestId('image-show-densities').click();
+  await desktopExpect(app.getByTestId('image-status')).toHaveText('loaded');
+  await expectDrawn();
+  expect(requests.get('/at-2x.png')).toBe(1);
+  expect(requests.has('/at-1x.png')).toBe(false);
 });

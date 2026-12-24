@@ -132,7 +132,15 @@ fn byte_size(image: &RenderImage) -> usize {
 }
 
 fn loaded(uri: &str, cx: &mut App) -> Loaded {
+    let (processed, failed) = super::processed::held(uri);
+    if failed {
+        return Loaded::Failed;
+    }
+    if processed > 0 {
+        return Loaded::Pixels(processed);
+    }
     match super::source(uri) {
+        None => Loaded::Pending,
         Some(ImageSource::Resource(resource)) => {
             match cx.fetch_asset::<ImgResourceLoader>(&resource) {
                 Some(Ok(image)) => Loaded::Pixels(byte_size(&image)),

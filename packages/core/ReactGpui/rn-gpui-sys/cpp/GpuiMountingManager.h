@@ -46,6 +46,10 @@ class GpuiImageLoader final : public IImageLoader {
   void loadImage(
       const std::string& uri,
       const IImageLoaderOnLoadCallback&& onLoad) override;
+  void loadImageWithHeaders(
+      const std::string& uri,
+      const std::vector<std::pair<std::string, std::string>>& headers,
+      const IImageLoaderOnLoadCallback&& onLoad) override;
   CacheStatus getCacheStatus(const std::string& uri) override;
   static void
   completeRequest(std::uint64_t, double, double, const std::string&);

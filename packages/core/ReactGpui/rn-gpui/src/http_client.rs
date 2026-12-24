@@ -112,7 +112,8 @@ impl HttpClient for RnHttpClient {
                 .headers()
                 .iter()
                 .map(|(name, value)| {
-                    format!("{}: {}", name.as_str(), value.to_str().unwrap_or_default())
+                    let value = String::from_utf8_lossy(value.as_bytes());
+                    format!("{}: {value}", name.as_str())
                 })
                 .collect::<Vec<_>>()
                 .join("\n");

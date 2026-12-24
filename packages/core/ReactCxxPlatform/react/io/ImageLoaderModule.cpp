@@ -42,10 +42,17 @@ AsyncPromise<std::vector<double>> ImageLoaderModule::getSize(
 AsyncPromise<ImageSize> ImageLoaderModule::getSizeWithHeaders(
     jsi::Runtime& rt,
     const std::string& uri,
-    jsi::Object /*headers*/) {
+    jsi::Object headers) {
   auto promise = AsyncPromise<ImageSize>(rt, jsInvoker_);
   if (auto imageLoader = imageLoader_.lock()) {
-    imageLoader->loadImage(uri, [promise](double width, double height, const char* error) mutable {
+    std::vector<std::pair<std::string, std::string>> fields;
+    const auto names = headers.getPropertyNames(rt);
+    for (size_t i = 0; i < names.size(rt); i++) {
+      const auto name = names.getValueAtIndex(rt, i).toString(rt);
+      fields.emplace_back(
+          name.utf8(rt), headers.getProperty(rt, name).toString(rt).utf8(rt));
+    }
+    imageLoader->loadImageWithHeaders(uri, fields, [promise](double width, double height, const char* error) mutable {
       if (error == nullptr) promise.resolve({.width = width, .height = height});
       else promise.reject(error);
     });

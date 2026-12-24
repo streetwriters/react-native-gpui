@@ -1,6 +1,7 @@
 #if LOOM_RENDERER
 
 #include "LoomComponentProps.h"
+#include "GpuiImageLoad.h"
 
 #include "MountBatchBuilder.h"
 
@@ -147,7 +148,8 @@ LoomImage parseLoomImage(
   image.blurRadius = read<Float>(context, props, "blurRadius", 0.f);
   JsonBody json;
   if (!image.sources.empty()) {
-    json.string("uri", image.sources[0].uri);
+    json.string(
+        "uri", imageRequestUri(image.sources[0].uri, image.sources[0].headers));
   }
   switch (read<ImageResizeMode>(
       context, props, "resizeMode", ImageResizeMode::Stretch)) {

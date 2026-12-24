@@ -38,9 +38,11 @@ fn fit_for(resize_mode: Option<&str>) -> ObjectFit {
 }
 
 /// Where GPUI loads the image from. The same `uri` always gives the same entry
-/// of its cache.
+/// of its cache. `None` for one only the app's own loader can get.
 fn source(uri: &str) -> Option<gpui::ImageSource> {
-    if let Some(data) = uri.strip_prefix("data:") {
+    if crate::image_loader::has_headers(uri) {
+        None
+    } else if let Some(data) = uri.strip_prefix("data:") {
         crate::node_view::decode_data_image(data).map(|image| std::sync::Arc::new(image).into())
     } else if let Some(path) = crate::image_loader::file_uri_path(uri) {
         Some(path.into())
@@ -115,7 +117,7 @@ fn paint(props: &Value, size: (f32, f32)) -> Option<AnyElement> {
         return Some(tiled(uri.to_owned(), tint, blur));
     }
     let fit = fit_for(resize_mode);
-    let mut image = if tint >> 24 != 0 || blur > 0.0 {
+    let mut image = if tint >> 24 != 0 || blur > 0.0 || crate::image_loader::has_headers(uri) {
         let uri = uri.to_owned();
         gpui::img(move |window: &mut Window, cx: &mut App| {
             processed::image(&uri, tint, blur, window, cx)

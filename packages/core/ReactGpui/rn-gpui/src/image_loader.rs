@@ -182,13 +182,41 @@ async fn load_dimensions(
 #[derive(Clone)]
 pub(crate) struct Downloading;
 
+const HEADERS_MARK: &str = "#rn-gpui-headers=";
+
+/// Whether the image's request needs headers, which `imageRequestUri` in
+/// GpuiImageLoad.h puts in the fragment. GPUI's own loader cannot send them.
+pub(crate) fn has_headers(uri: &str) -> bool {
+    uri.contains(HEADERS_MARK)
+}
+
+/// An image's address and the headers to ask for it with.
+fn split_headers(uri: &str) -> (&str, Vec<(String, String)>) {
+    let Some((url, encoded)) = uri.split_once(HEADERS_MARK) else {
+        return (uri, Vec::new());
+    };
+    let bytes: Vec<u8> = encoded
+        .as_bytes()
+        .chunks_exact(2)
+        .filter_map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
+        .collect();
+    let headers = String::from_utf8_lossy(&bytes)
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .map(|(name, value)| (name.trim().to_owned(), value.trim().to_owned()))
+        .collect();
+    (url, headers)
+}
+
 fn download_request(
-    url: &str,
+    uri: &str,
 ) -> Result<gpui::http_client::http::Request<gpui::http_client::AsyncBody>, String> {
-    let mut request = gpui::http_client::http::Request::builder()
-        .uri(url)
-        .body(().into())
-        .map_err(|error| error.to_string())?;
+    let (url, headers) = split_headers(uri);
+    let mut request = gpui::http_client::http::Request::builder().uri(url);
+    for (name, value) in headers {
+        request = request.header(name, value);
+    }
+    let mut request = request.body(().into()).map_err(|error| error.to_string())?;
     request.extensions_mut().insert(Downloading);
     Ok(request)
 }
@@ -332,7 +360,18 @@ async fn load_bytes_reporting(
 
 #[cfg(test)]
 mod tests {
-    use super::dev_server_asset_url;
+    use super::{dev_server_asset_url, split_headers};
+
+    #[test]
+    fn headers_come_back_out_of_the_fragment() {
+        let (url, headers) = split_headers("https://a/b.png#top#rn-gpui-headers=413a20313a320a");
+        assert_eq!(url, "https://a/b.png#top");
+        assert_eq!(headers, [("A".to_owned(), "1:2".to_owned())]);
+        assert_eq!(
+            split_headers("https://a/b.png"),
+            ("https://a/b.png", vec![])
+        );
+    }
     use gpui::http_client::Url;
 
     /// The path Metro actually routes on, after its own URL parsing: the

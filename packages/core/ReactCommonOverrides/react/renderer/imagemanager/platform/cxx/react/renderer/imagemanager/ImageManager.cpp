@@ -55,7 +55,7 @@ ImageRequest ImageManager::requestImage(
   std::weak_ptr<const ImageResponseObserverCoordinator> weak =
       request.getSharedObserverCoordinator();
   table->start(
-      imageSource.uri,
+      rngpui::imageRequestUri(imageSource.uri, imageSource.headers),
       [weak](float progress, int64_t loaded, int64_t total) {
         if (auto coordinator = weak.lock()) {
           coordinator->nativeImageResponseProgress(progress, loaded, total);

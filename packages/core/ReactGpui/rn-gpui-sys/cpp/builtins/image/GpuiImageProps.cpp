@@ -1,9 +1,11 @@
 
 #include <react/renderer/components/image/ImageProps.h>
+#include <react/renderer/components/image/ImageShadowNode.h>
 
 #include <folly/json.h>
 #include <string>
 
+#include "GpuiImageLoad.h"
 #include "GpuiModules.h"
 
 namespace rngpui {
@@ -19,7 +21,20 @@ std::string imagePropsJson(
       *std::static_pointer_cast<const facebook::react::ImageProps>(view.props);
   folly::dynamic object = folly::dynamic::object;
   if (!props.sources.empty()) {
-    object["uri"] = props.sources[0].uri;
+    const auto* source = &props.sources[0];
+    // The shadow node picks the source that fits the size and density best.
+    if (const auto state = std::dynamic_pointer_cast<
+            const facebook::react::ImageShadowNode::ConcreteState>(
+            view.state)) {
+      const auto chosen = state->getData().getImageSource().uri;
+      for (const auto& candidate : props.sources) {
+        if (candidate.uri == chosen) {
+          source = &candidate;
+          break;
+        }
+      }
+    }
+    object["uri"] = imageRequestUri(source->uri, source->headers);
   }
   switch (props.resizeMode) {
     case facebook::react::ImageResizeMode::Contain:

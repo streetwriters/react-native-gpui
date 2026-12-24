@@ -1,9 +1,20 @@
 import React, { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, Text, View, type ImageSourcePropType } from 'react-native';
 
 /** Served by the spec. */
 const BASE = 'http://127.0.0.1:43183';
 const PAGE = 10;
+
+const file = (name: string) => ({ uri: `${BASE}/${name}` });
+const SOURCES: Record<string, ImageSourcePropType> = {
+  once: file('once.png'),
+  flaky: file('flaky.png'),
+  private: { ...file('private.png'), headers: { Authorization: 'token é' } },
+  densities: [
+    { ...file('at-1x.png'), width: 40, height: 40, scale: 1 },
+    { ...file('at-2x.png'), width: 40, height: 40, scale: 2 },
+  ],
+};
 
 /** Shows one image, or pages of them, and mounts and unmounts them. */
 export default function ImageCacheFixture() {
@@ -16,12 +27,15 @@ export default function ImageCacheFixture() {
   };
   return (
     <View style={{ flex: 1, padding: 16 }}>
-      <Text testID="image-show-once" onPress={() => show('once.png')}>
-        once
-      </Text>
-      <Text testID="image-show-flaky" onPress={() => show('flaky.png')}>
-        flaky
-      </Text>
+      {Object.keys(SOURCES).map(name => (
+        <Text
+          key={name}
+          testID={`image-show-${name}`}
+          onPress={() => show(name)}
+        >
+          {name}
+        </Text>
+      ))}
       <Text testID="image-hide" onPress={() => show(null)}>
         hide
       </Text>
@@ -31,8 +45,9 @@ export default function ImageCacheFixture() {
       <Text testID="image-status">{status}</Text>
       {shown && (
         <Image
+          key={shown}
           testID="image"
-          source={{ uri: `${BASE}/${shown}` }}
+          source={SOURCES[shown]}
           style={{ width: 40, height: 40 }}
           onLoad={() => setStatus('loaded')}
           onError={() => setStatus('failed')}
