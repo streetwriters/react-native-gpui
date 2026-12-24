@@ -2725,6 +2725,7 @@ fn get_props(store: &ViewStore, params: &Value, cx: &gpui::Context<ViewStore>) -
                         "letterSpacing": fragment.letter_spacing,
                         "underline": fragment.underline,
                         "strikethrough": fragment.strikethrough,
+                        "decorationColor": fragment.decoration_color,
                         "textTransform": fragment.text_transform,
                     })
                 })

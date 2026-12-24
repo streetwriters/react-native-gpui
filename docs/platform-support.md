@@ -64,7 +64,7 @@ Every React Native 0.87 component and API is listed. "Supported" means it behave
 | [ActivityIndicator](activityindicator)                                     | Supported | Drawn in the style of each operating system.                      |
 | [Button](https://reactnative.dev/docs/0.87/button)                         | Supported |                                                                   |
 | [FlatList](https://reactnative.dev/docs/0.87/flatlist)                     | Supported |                                                                   |
-| [Image](image)                                                             | Partial   | A few mobile-only props have no effect.                           |
+| [Image](image)                                                             | Partial   | Mobile pipeline props have no effect; no disk cache.              |
 | [ImageBackground](https://reactnative.dev/docs/0.87/imagebackground)       | Supported |                                                                   |
 | [KeyboardAvoidingView](keyboardavoidingview)                               | Partial   | Responds to the Windows touch keyboard only.                      |
 | [Modal](modal)                                                             | Supported | Escape and the window close button call `onRequestClose`.         |
@@ -75,7 +75,7 @@ Every React Native 0.87 component and API is listed. "Supported" means it behave
 | [SectionList](https://reactnative.dev/docs/0.87/sectionlist)               | Supported |                                                                   |
 | StatusBar                                                                  | Partial   | Desktop windows have no status bar: it renders nothing.           |
 | [Switch](switch)                                                           | Supported | Drawn in the style of each operating system.                      |
-| [Text](text)                                                               | Supported | `fontVariationSettings` is not in React Native 0.87.              |
+| [Text](text)                                                               | Partial   | One font size per text; no `letterSpacing` or inline views.       |
 | [TextInput](textinput)                                                     | Partial   | IME composition is not checked with real input methods.           |
 | [TouchableHighlight](https://reactnative.dev/docs/0.87/touchablehighlight) | Supported |                                                                   |
 | [TouchableOpacity](https://reactnative.dev/docs/0.87/touchableopacity)     | Supported |                                                                   |
@@ -97,7 +97,7 @@ Every React Native 0.87 component and API is listed. "Supported" means it behave
 | ---------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------- |
 | [AccessibilityInfo](accessibilityinfo)                                       | Partial   | Screen reader settings on Windows and Linux are unvalidated.                |
 | [Alert](alert)                                                               | Supported | A sheet on macOS, a dialog window on Windows and Linux.                     |
-| [Animated](https://reactnative.dev/docs/0.87/animated)                       | Supported |                                                                             |
+| [Animated](https://reactnative.dev/docs/0.87/animated)                       | Partial   | With the native driver, `zIndex` changes only at the end.                   |
 | [Appearance](https://reactnative.dev/docs/0.87/appearance)                   | Supported |                                                                             |
 | [AppRegistry](https://reactnative.dev/docs/0.87/appregistry)                 | Supported |                                                                             |
 | [AppState](appstate)                                                         | Supported |                                                                             |

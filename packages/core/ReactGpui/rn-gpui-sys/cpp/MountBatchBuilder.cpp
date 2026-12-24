@@ -281,6 +281,9 @@ TextFragmentFlat flattenTextFragment(
         break;
     }
   }
+  out.decoration_color = argb(attributes.textDecorationColor);
+  out.decoration_wavy =
+      attributes.textDecorationStyle == TextDecorationStyle::Wavy;
   return out;
 }
 

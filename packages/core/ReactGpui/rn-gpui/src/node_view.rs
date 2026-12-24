@@ -3215,6 +3215,8 @@ impl RNNodeView {
                     letter_spacing: 0.0,
                     underline: false,
                     strikethrough: false,
+                    decoration_color: 0,
+                    decoration_wavy: false,
                     text_transform: 0,
                     font_variant: 0,
                     background_color: 0,

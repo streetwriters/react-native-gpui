@@ -29,6 +29,8 @@ struct FragmentKey {
     letter_spacing: u32,
     underline: bool,
     strikethrough: bool,
+    decoration_color: u32,
+    decoration_wavy: bool,
     text_transform: u8,
     font_variant: u32,
     background_color: u32,
@@ -47,6 +49,8 @@ impl From<&TextFragmentFlat> for FragmentKey {
             letter_spacing: fragment.letter_spacing.to_bits(),
             underline: fragment.underline,
             strikethrough: fragment.strikethrough,
+            decoration_color: fragment.decoration_color,
+            decoration_wavy: fragment.decoration_wavy,
             text_transform: fragment.text_transform,
             font_variant: fragment.font_variant,
             background_color: fragment.background_color,
@@ -615,6 +619,8 @@ fn make_runs(paragraph: &ParagraphFlat) -> (String, Vec<TextRun>) {
             fragment.color
         });
         let shown = fragment_text(fragment);
+        let decoration_color = (fragment.decoration_color >> 24 != 0)
+            .then(|| crate::style::color(fragment.decoration_color));
         runs.push(TextRun {
             len: shown.len(),
             font: font_of(fragment),
@@ -623,12 +629,12 @@ fn make_runs(paragraph: &ParagraphFlat) -> (String, Vec<TextRun>) {
                 .then(|| crate::style::color(fragment.background_color)),
             underline: fragment.underline.then_some(UnderlineStyle {
                 thickness: px(1.0),
-                color: None,
-                wavy: false,
+                color: decoration_color,
+                wavy: fragment.decoration_wavy,
             }),
             strikethrough: fragment.strikethrough.then_some(StrikethroughStyle {
                 thickness: px(1.0),
-                color: None,
+                color: decoration_color,
             }),
         });
         text.push_str(&shown);

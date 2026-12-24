@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { PNG } from 'pngjs';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import {
   launchApp,
@@ -222,4 +223,14 @@ test('TextInput.State knows the focused input', async () => {
   await app.waitForIdle();
   await input('focused').click();
   await desktopExpect(input('focused')).toHaveText('focused plain');
+});
+
+test('an underline is drawn in its own colour', async () => {
+  const shot = PNG.sync.read(await input('link-text').screenshot());
+  let red = 0;
+  for (let at = 0; at < shot.data.length; at += 4) {
+    const [r, g, b] = shot.data.subarray(at, at + 3);
+    if (r > 200 && g < 100 && b < 100) red += 1;
+  }
+  expect(red).toBeGreaterThan(50);
 });

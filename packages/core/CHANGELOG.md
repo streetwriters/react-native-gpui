@@ -52,6 +52,8 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - A change of display scale that leaves a window's size alone reaches its content; `window.open` rejects `props` that are not an object before it opens a window; two Windows users whose names have no ASCII letters no longer share a single-instance app; views with `accessibilityLabelledBy` are looked up instead of searched for.
 - `TextInput` has `setSelection()` on its ref and the static `TextInput.State`.
 - `Animated` with `useNativeDriver` moves `borderRadius`, `borderColor`, the shadow styles and `tintColor`. They stayed still until the animation ended.
+- `Text` draws `textDecorationColor`, and `textDecorationStyle: 'wavy'`.
+- The docs list what `Text`, `Image` and native-driven animations do not support yet. They said every prop worked.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

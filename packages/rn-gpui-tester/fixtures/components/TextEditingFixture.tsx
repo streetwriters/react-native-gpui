@@ -109,7 +109,11 @@ function TextEditingFixture() {
       </Text>
       <Text testID="edit-link-text" onPress={() => setPressed('paragraph')}>
         Read the{' '}
-        <Text testID="edit-link" onPress={() => setPressed('link')}>
+        <Text
+          testID="edit-link"
+          onPress={() => setPressed('link')}
+          style={styles.link}
+        >
           terms and conditions of everything
         </Text>
       </Text>
@@ -132,6 +136,11 @@ function TextEditingFixture() {
 }
 
 const styles = StyleSheet.create({
+  link: {
+    textDecorationLine: 'underline',
+    textDecorationColor: '#ff0000',
+    textDecorationStyle: 'wavy',
+  },
   page: {
     flex: 1,
     flexDirection: 'row',
