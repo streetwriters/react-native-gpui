@@ -214,35 +214,22 @@ gpui-fast patches six crates in its own `Cargo.toml`, and Cargo applies patches 
 
 Not repeated: the fork's `calloop` (0.14.3) and `windows-capture` (1.4.3) are older than the versions apps resolve, so Cargo would only warn that they are unused.
 
-## Known limitation: retained views under accessibility
+## Known limitation: list layers under accessibility
 
-The retained-view fast path is disabled while a screen reader is active:
+While a screen reader is active, the layers of virtual lists are off
+(`crates/gpui/src/fast/layers/lists.rs:84`), so scrolling one draws its rows
+again. Retained views stay on: what they reported to the accessibility tree is
+replayed with them (`crates/gpui/src/fast/a11y.rs`), except in the first frame
+after a screen reader starts, which draws everything.
 
-- `crates/gpui/src/fast/retained.rs:544` (`self.a11y.is_active()`)
-- `crates/gpui/src/fast/splice.rs:297` (`self.a11y.is_active()`)
-- `crates/gpui/src/fast/layers/mod.rs:121` (`!window.a11y.is_active()`)
+The Linux e2e runner leaves the AT-SPI bus off for **headed** runs
+(`packages/rn-gpui-tester/scripts/run-e2e.mjs`), so the native accessibility
+assertions skip there. Offscreen runs enable the bus, and
+`RN_GPUI_TEST_NATIVE_A11Y=1` forces it on even when headed.
 
-With it disabled, a visible window rebuilds its element tree on every refresh,
-so the `retained static siblings do not render with changing siblings` e2e check
-expects 5 recorded paints but sees every subsequent paint as well. Hidden
-(offscreen) windows do not refresh from events, which is why the offscreen e2e
-runs pass with the accessibility bus on.
-
-Because of that, the Linux e2e runner leaves the AT-SPI bus off for **headed**
-runs (`packages/rn-gpui-tester/scripts/run-e2e.mjs`), so the native
-accessibility assertions skip there. Offscreen runs still enable the bus.
-Setting `RN_GPUI_TEST_NATIVE_A11Y=1` forces the bus on even when headed.
-
-Windows is not affected, and needs no equivalent rule. Activation there is
-per process: `gpui_windows` only starts publishing when a client asks the window
-for its accessibility provider (`WM_GETOBJECT`), and the test driver asks on
-behalf of the assertions, so only the process running an accessibility test has
-`a11y.is_active()` set. A headed run was measured with accessibility active and
-the `retained static siblings` check passed; each test launches its own app
-process, so the activation cannot leak between them.
-
-Fixing this properly means replaying accessibility subtree updates for retained
-views; that is out of scope for now.
+On Windows, activation is per process: `gpui_windows` starts publishing when a
+client asks the window for its accessibility provider (`WM_GETOBJECT`), and the
+test driver asks on behalf of the assertions.
 
 ## Transforms
 

@@ -34,12 +34,13 @@ Signing is read from the environment, never from `desktop.json`, so certificates
 
 The app is ad-hoc signed, which is enough to run it on your own Mac. To sign with your own certificate, set:
 
-| Variable                     | Description                                                      |
-| ---------------------------- | ---------------------------------------------------------------- |
-| `APPLE_SIGNING_IDENTITY`     | The identity to sign with.                                       |
-| `APPLE_CERTIFICATE`          | The certificate.                                                 |
-| `APPLE_CERTIFICATE_PASSWORD` | The certificate's password.                                      |
-| `APPLE_ID`, `APPLE_PASSWORD` | Your Apple ID and an app-specific password, to notarize the app. |
+| Variable                     | Description                                                             |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| `APPLE_SIGNING_IDENTITY`     | The identity to sign with.                                              |
+| `APPLE_CERTIFICATE`          | The certificate.                                                        |
+| `APPLE_CERTIFICATE_PASSWORD` | The certificate's password.                                             |
+| `APPLE_ID`, `APPLE_PASSWORD` | Your Apple ID and an app-specific password, to notarize the app.        |
+| `APPLE_TEAM_ID`              | The ID of your developer team, which notarizing with an Apple ID needs. |
 
 ### Windows
 
