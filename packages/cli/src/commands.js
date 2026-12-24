@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { LINUX_LIBRARIES, installCommands } from './doctor.cjs';
@@ -1999,6 +2000,14 @@ async function packageDesktopIn({ projectRoot, targets, outDir }) {
   fs.writeFileSync(configPath, `${JSON.stringify(packagerConfig, null, 2)}\n`);
 
   ensureCargoPackager();
+  if (formats.includes('appimage')) {
+    // `cp` keeps the mode of an AppRun an earlier run left here.
+    fs.rmSync(path.join(packagerConfig.outDir, '.cargo-packager/appimage'), {
+      recursive: true,
+      force: true,
+    });
+    await cacheAppRun();
+  }
   await runPackager(
     ['packager', '--config', 'packager.json', '--formats', formats.join(',')],
     { cwd: crateDir },
@@ -2016,6 +2025,26 @@ async function packageDesktopIn({ projectRoot, targets, outDir }) {
   }
   for (const file of produced) console.log(file);
   return produced;
+}
+
+/**
+ * Puts the AppImage launcher in cargo-packager's cache, readable and executable
+ * by everyone. cargo-packager keeps a file it finds there, but makes the one it
+ * downloads itself executable only for its owner, which appimagetool rejects.
+ */
+export async function cacheAppRun(
+  cacheDir = process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'),
+) {
+  const name = `AppRun-${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}`;
+  const file = path.join(cacheDir, '.cargo-packager/AppImage', name);
+  if (!fs.existsSync(file)) {
+    const url = `https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/${name}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+  }
+  fs.chmodSync(file, 0o755);
 }
 
 /**
