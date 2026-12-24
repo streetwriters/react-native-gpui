@@ -69,6 +69,7 @@ test('single-line input stays fixed, clips selection, and scrolls with its caret
   )[0];
   expect(firstCharacter.frame).toEqual(empty.frame);
   if (app.captureSupported) {
+    fs.mkdirSync('.local', { recursive: true });
     fs.writeFileSync(
       path.resolve('.local/single-line-first-character.png'),
       await app.screenshot(),
