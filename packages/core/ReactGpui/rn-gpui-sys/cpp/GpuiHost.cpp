@@ -13,6 +13,7 @@
 #include "GpuiMountingManager.h"
 #include "GpuiNodeAddons.h"
 #include "GpuiRustTurboModules.h"
+#include "GpuiTurboModule.h"
 #include "MountBatchBuilder.h"
 #include "rn-gpui-sys/src/lib.rs.h" // cxx bridge
 
