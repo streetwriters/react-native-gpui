@@ -131,7 +131,13 @@ test('Tray.onClick reports a click with its button and whether it is a double cl
   }
 });
 
-test('quit ends the application', async () => {
+test('Quit asks an app that listens, and leaves it running', async () => {
+  await app.getByTestId('app-ask-to-quit').click();
+  await app.press('mod-q');
+  await desktopExpect(app.getByTestId('app-quit-requests')).toHaveText('1');
+});
+
+test('App.quit() ends the application', async () => {
   await app
     .getByTestId('app-quit')
     .click()

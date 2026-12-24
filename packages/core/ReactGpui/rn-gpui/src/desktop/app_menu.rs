@@ -1498,7 +1498,7 @@ fn step_zoom(cx: &mut App, role: &str, handle: Option<gpui::AnyWindowHandle>) {
 
 fn perform_host_action(cx: &mut App, kind: &str, handle: Option<gpui::AnyWindowHandle>) {
     match kind {
-        "quit" => cx.quit(),
+        "quit" => crate::builtins::app::request_quit(cx),
         "hide" => cx.hide(),
         "hideOthers" => cx.hide_other_apps(),
         "showAll" => cx.unhide_other_apps(),

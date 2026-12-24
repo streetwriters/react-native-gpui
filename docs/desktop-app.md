@@ -36,9 +36,24 @@ This is better than overriding `HOME`, which breaks the toolchains and, on macOS
 
 | Method           | Does                                                                      |
 | ---------------- | ------------------------------------------------------------------------- |
-| `App.quit()`     | Quits as the application menu's Quit does.                                |
+| `App.quit()`     | Quits, closing the windows, without asking `App.onQuitRequested`.         |
 | `App.exit(code)` | Ends the process at once with the exit code, without closing windows.     |
 | `App.relaunch()` | Starts the same executable with the same arguments, then quits this copy. |
 | `App.beep()`     | Plays the system alert sound (`shell.beep()` in Electron).                |
+
+To ask about unsaved changes first, listen with `App.onQuitRequested(handler)`. While a handler is attached, Quit in the application menu, its shortcut and Exit in the tray's built-in menu call it instead of quitting, and you decide what happens:
+
+```tsx
+useEffect(() => {
+  const subscription = App.onQuitRequested(async () => {
+    if (await confirmDiscardChanges()) {
+      await App.quit();
+    }
+  });
+  return () => subscription.remove();
+}, []);
+```
+
+Choosing Quit again within three seconds quits, so an app that hangs can still be closed. The app is not asked when the system logs out or shuts down, or for Quit in the Dock's menu on macOS, so save drafts as the user works. Closing the last window asks that window's [`closeRequested`](desktopwindow#closing-a-window) listener, not this one.
 
 To hide the application while it keeps running, for a tray app, hide its window with [`DesktopWindow.hide()`](desktopwindow).

@@ -20,6 +20,15 @@ export default function AppFixture() {
   const [dockPresses, setDockPresses] = useState<string[]>([]);
   const [trayClicks, setTrayClicks] = useState<string[]>([]);
   const [seconds, setSeconds] = useState<string[]>([]);
+  const [asksToQuit, setAsksToQuit] = useState(false);
+  const [quitRequests, setQuitRequests] = useState(0);
+  useEffect(() => {
+    if (!asksToQuit) return undefined;
+    const subscription = App.onQuitRequested(() =>
+      setQuitRequests(count => count + 1),
+    );
+    return () => subscription.remove();
+  }, [asksToQuit]);
   useEffect(() => {
     const subscription = App.onSecondInstance(args =>
       setSeconds(previous => [...previous, args.join(' ')]),
@@ -81,6 +90,10 @@ export default function AppFixture() {
       <Pressable testID="app-timer" onPress={() => setTimeout(() => {}, 1400)}>
         <Text>Timer</Text>
       </Pressable>
+      <Pressable testID="app-ask-to-quit" onPress={() => setAsksToQuit(true)}>
+        <Text>Ask before quitting</Text>
+      </Pressable>
+      <Text testID="app-quit-requests">{quitRequests}</Text>
       <Pressable testID="app-quit" onPress={() => App.quit()}>
         <Text>Quit</Text>
       </Pressable>

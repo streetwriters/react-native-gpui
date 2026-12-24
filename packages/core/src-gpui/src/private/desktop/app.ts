@@ -14,6 +14,7 @@ import NativeGpuiApp from '../specs/NativeGpuiApp';
 import { nativeRequest } from './index';
 
 const SECOND_INSTANCE = 'gpuiDesktop:secondInstance';
+const QUIT_REQUESTED = 'gpuiDesktop:quitRequested';
 
 function request<T>(
   run: (native: NonNullable<typeof NativeGpuiApp>) => Promise<T>,
@@ -27,7 +28,7 @@ export const App = {
     return NativeGpuiApp?.launchArgs() ?? [];
   },
 
-  /** Quits the application, closing its windows as usual. */
+  /** Quits the application, closing its windows as usual, without asking `onQuitRequested`. */
   quit(): Promise<void> {
     return request(native => native.quit());
   },
@@ -45,6 +46,27 @@ export const App = {
   /** Plays the system alert sound. On Linux it rings the terminal bell the app was started from, if any. */
   beep(): Promise<void> {
     return request(native => native.beep());
+  },
+
+  /**
+   * Calls `handler` instead of quitting when the user chooses Quit in the
+   * application menu, with its shortcut or in the tray menu. Call `App.quit()`
+   * to go ahead. Choosing Quit again within three seconds quits.
+   */
+  onQuitRequested(handler: () => void): { remove: () => void } {
+    const subscription = DeviceEventEmitter.addListener(QUIT_REQUESTED, () =>
+      handler(),
+    );
+    NativeGpuiApp?.addListener('quitRequested');
+    let listening = true;
+    return {
+      remove: () => {
+        if (!listening) return;
+        listening = false;
+        subscription.remove();
+        NativeGpuiApp?.removeListeners(1);
+      },
+    };
   },
 
   /**

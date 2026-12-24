@@ -1209,7 +1209,7 @@ pub fn perform_menu(cx: &mut App, id: &str) {
             }
         }
         DEFAULT_OPEN_ID => windows::reopen(cx),
-        DEFAULT_EXIT_ID => cx.quit(),
+        DEFAULT_EXIT_ID => crate::builtins::app::request_quit(cx),
         _ => emit_menu_press(cx, id),
     }
 }
