@@ -2,6 +2,10 @@
 
 All notable changes to `@react-native-gpui/testing` are listed here. Each version's section becomes the notes of its GitHub release.
 
+## Unreleased
+
+- A test no longer fails on a virtual X11 display because GPUI finds no mouse there.
+
 ## 0.87.0-alpha.4 - 2026-11-30
 
 - Published from CI through npm trusted publishing (OIDC) instead of an npm token.
