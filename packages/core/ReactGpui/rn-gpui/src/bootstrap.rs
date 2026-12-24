@@ -1672,9 +1672,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
         #[cfg(not(target_os = "macos"))]
         crate::accessibility::install_announcer();
         startup_trace("bundle load start");
-        // An engine takes a file it cannot find for an empty script.
-        let found = dev_mode() || std::path::Path::new(&bundle).is_file();
-        if !found || !host.load_script(&bundle, &source_url) {
+        if !host.load_script(&bundle, &source_url) {
             crate::report::startup_failed(&format!("{bundle} could not be loaded."));
         }
         crate::desktop::deep_link::mark_ready(host.clone());
