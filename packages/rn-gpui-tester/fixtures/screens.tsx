@@ -55,6 +55,11 @@ export const renderScreen: Record<
       require('./components/ImageCacheFixture').default,
       props,
     ),
+  'native-animated-styles': props =>
+    React.createElement(
+      require('./components/NativeAnimatedStylesFixture').default,
+      props,
+    ),
   'pan-responder': props =>
     React.createElement(
       require('./components/PanResponderFixture').default,

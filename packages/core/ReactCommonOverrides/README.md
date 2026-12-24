@@ -21,6 +21,10 @@ With the errata set, which is the default (`YGErrataAll`) and what `classic` con
 
 `ReactGpui/rn-gpui-sys/cpp/GpuiMountingManager.cpp` registers `LayoutConformanceComponentDescriptor`, so `experimental_LayoutConformance` creates a node on desktop.
 
+## Native-driven animations: `NativeAnimatedAllowlist.h`
+
+`react/renderer/animated/internal/NativeAnimatedAllowlist.h` shadows the upstream header with a shorter list: the styles this host draws without a commit. Native-driven animations of the others, such as `borderRadius`, `borderColor` and the shadow styles, go through the shadow tree. `zIndex` changes only at whole numbers, the only ones React Native parses.
+
 ## Loom variants
 
 `../ReactCommonOverrides.loom` holds the replacements of files that Loom also replaces. A Loom build compiles those and puts that directory first on the include path. `NativeDOM.cpp` and `NativeDOM.h` are Loom's files with the same two changes as the copies above (no backticks in `#pragma mark`, the header included through the override include path). Each entry in `../overrides.json` names the Loom file it came from and its hash (`loomBaseHash`); see `../ReactGpui/LOOM_PIN.md`.

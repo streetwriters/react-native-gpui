@@ -372,6 +372,12 @@ export const screens = [
     fixture: 'ImageCacheFixture',
   },
   {
+    id: 'native-animated-styles',
+    title: 'Native driver styles',
+    group: 'APIs',
+    fixture: 'NativeAnimatedStylesFixture',
+  },
+  {
     id: 'pan-responder',
     title: 'PanResponder',
     group: 'Input',
