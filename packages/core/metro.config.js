@@ -242,6 +242,15 @@ function makeMetroConfig({ projectRoot = process.cwd() } = {}) {
         originModulePath: path.join(reactNativeDir, upstream),
       };
     }
+    // Libraries still import the registry from the package React Native had for
+    // it before 0.89.
+    if (moduleName === '@react-native/assets-registry/registry') {
+      return resolveWithFallback(
+        context,
+        inReactNative('react-native/asset-registry'),
+        platform,
+      );
+    }
     // `react-native` means this package, except inside this package.
     if (moduleName === 'react-native' || moduleName === PACKAGE_NAME) {
       const target = isInside(origin, PACKAGE_DIR) ? reactNativeEntry : ENTRY;

@@ -9,6 +9,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - `PlatformColor` accepts a fallback: `PlatformColor('accent', { fallback: '#0078d4' })`.
 - `StatusBar.getVerticalBarEdgeIOS()` returns `null`.
 - Breaking: `TextInput` no longer reads `blurOnSubmit` (use `submitBehavior`), and `Button` no longer takes `hasTVPreferredFocus`, as in React Native.
+- Libraries that import `@react-native/assets-registry`, which React Native 0.89 no longer publishes, bundle for desktop: the import resolves to React Native's own registry.
 - The Loom renderer is pinned to 0.89.0-rc.4.
 - On Windows, a library with long file names builds when the project's own path is long as well. The compiler stopped with `Cannot open compiler generated file`.
 - A controlled `TextInput` shows the value JavaScript answers an edit with (upper case, a formatted number, a cleared message) instead of keeping what was typed: the edit count React Native uses to match an answer to its edit was not sent back. The caret keeps its distance from the end of the text, the text scrolls and measures itself again, and a value that arrives during a text composition waits until the composition ends.
