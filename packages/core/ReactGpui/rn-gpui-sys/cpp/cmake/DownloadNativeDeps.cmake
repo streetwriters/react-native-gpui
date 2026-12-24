@@ -145,6 +145,11 @@ rn_gpui_download_extract(nlohmann_json "json-3.11.2.tar.gz"
 rn_gpui_download_extract(curl "curl-8.24.0.tar.gz"
   "https://curl.se/download/curl-8.24.0.tar.gz"
   "879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4" RN_GPUI_CURL_ARCHIVE_DIR)
+if(NOT RN_GPUI_PREBUILT_DIR)
+  rn_gpui_download_extract(zlib "zlib-1.3.1.tar.gz"
+    "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz"
+    "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23" RN_GPUI_ZLIB_ARCHIVE_DIR)
+endif()
 # OpenSSL is only needed to build it, so its archive is fetched by
 # rn_gpui_build_openssl below and only when no built copy is cached.
 set(RN_GPUI_OPENSSL_ARCHIVE_NAME "openssl-3.5.10.tar.gz")

@@ -96,6 +96,8 @@ struct Transfer {
   http::Headers responseHeaders;
   int64_t receivedBytes{0};
   int64_t totalBytes{-1};
+  // The length the server gives is then not the body's.
+  bool compressed{false};
   int64_t uploadedBytes{0};
   int64_t totalUploadBytes{-1};
   CURL* handle{nullptr};
@@ -174,6 +176,7 @@ size_t headerCallback(char* data, size_t size, size_t count, void* userData) {
     // libcurl reports each redirect/interim response header block. Only the
     // final response headers belong on the Fetch Response.
     transfer.responseHeaders.clear();
+    transfer.compressed = false;
   }
   if (line == "\r\n" || line == "\n") {
     return length; // End of the response header block.
@@ -191,6 +194,11 @@ size_t headerCallback(char* data, size_t size, size_t count, void* userData) {
         (value.back() == '\r' || value.back() == '\n' || value.back() == ' ')) {
       value.remove_suffix(1);
     }
+    if (curl_strnequal(name.data(), "content-encoding", name.size()) &&
+        name.size() == 16 && value != "identity") {
+      transfer.compressed = true;
+      transfer.totalBytes = -1;
+    }
     transfer.responseHeaders.emplace_back(
         std::string(name), std::string(value));
   }
@@ -206,7 +214,7 @@ int progressCallback(
     curl_off_t ultotal,
     curl_off_t ulnow) {
   auto& transfer = *static_cast<Transfer*>(userData);
-  if (dltotal > 0) {
+  if (dltotal > 0 && !transfer.compressed) {
     transfer.totalBytes = static_cast<int64_t>(dltotal);
   }
   if (ultotal >= 0) {

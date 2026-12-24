@@ -310,6 +310,25 @@ set(CURL_USE_ZSTD OFF CACHE BOOL "" FORCE)
 set(CURL_DISABLE_TESTS ON CACHE BOOL "" FORCE)
 add_subdirectory("${RN_GPUI_CURL_SOURCE_DIR}" "${RN_GPUI_NATIVE_DEPS_BUILD}/curl")
 
+# gzip and deflate responses. The inflating half of zlib is compiled into
+# libcurl, so there is no other library to ship, and Z_PREFIX renames its
+# functions, so another zlib in the app cannot clash with it.
+set(_rn_gpui_zlib_root "${RN_GPUI_ZLIB_ARCHIVE_DIR}/zlib-1.3.1")
+set(_rn_gpui_zlib_sources)
+foreach(_rn_gpui_zlib_file adler32 crc32 inffast inflate inftrees zutil)
+  list(APPEND _rn_gpui_zlib_sources "${_rn_gpui_zlib_root}/${_rn_gpui_zlib_file}.c")
+endforeach()
+target_sources(libcurl_static PRIVATE ${_rn_gpui_zlib_sources})
+set_source_files_properties(${_rn_gpui_zlib_sources}
+  TARGET_DIRECTORY libcurl_static PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+# Where it can, curl compiles its sources in an object library first.
+foreach(_rn_gpui_curl_target libcurl_static libcurl_object)
+  if(TARGET ${_rn_gpui_curl_target})
+    target_include_directories(${_rn_gpui_curl_target} PRIVATE "${_rn_gpui_zlib_root}")
+    target_compile_definitions(${_rn_gpui_curl_target} PRIVATE CURL_HAVE_ZLIB=1 Z_PREFIX=1)
+  endif()
+endforeach()
+
 include(${REACT_COMMON_DIR}/cmake-utils/react-native-flags.cmake)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules/ThirdParty.cmake)

@@ -54,6 +54,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - `Animated` with `useNativeDriver` moves `borderRadius`, `borderColor`, the shadow styles and `tintColor`. They stayed still until the animation ended.
 - `Text` draws `textDecorationColor`, and `textDecorationStyle: 'wavy'`.
 - The docs list what `Text`, `Image` and native-driven animations do not support yet. They said every prop worked.
+- `fetch`, `XMLHttpRequest` and image requests ask for gzip and deflate responses and unpack them. Every response came uncompressed.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 
