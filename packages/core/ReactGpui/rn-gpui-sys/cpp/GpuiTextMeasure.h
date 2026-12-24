@@ -36,7 +36,8 @@ struct GpuiTextMeasureTable {
       const facebook::react::AttributedString& text,
       const facebook::react::ParagraphAttributes& attributes,
       float maxWidth,
-      float maxHeight);
+      float maxHeight,
+      float scale);
 };
 
 // Defined in ReactCommonOverrides/.../textlayoutmanager/platform/cxx/.../

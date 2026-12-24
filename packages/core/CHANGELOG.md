@@ -66,6 +66,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - A reload waits for calls from other threads that are using the React instance. One that arrived as a reload began could use what it was destroying.
 - `responseText` of an `XMLHttpRequest` is decoded with the charset the response names, and `FileReader.readAsText()` with the encoding it is given. Everything was read as UTF-8.
 - Remote images, vector images and fonts are kept on disk, up to 256 MB, for as long as their servers allow, and shown when the server cannot be reached. Every start of the app downloaded them again. Responses to requests with headers are not kept.
+- With windows on displays of different density, text in one window took its line heights from whichever window was opened or resized last.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

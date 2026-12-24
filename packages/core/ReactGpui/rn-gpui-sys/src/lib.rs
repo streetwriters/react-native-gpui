@@ -169,6 +169,9 @@ pub mod ffi {
         /// An empty single-line input measured for the height of one line of
         /// its font.
         pub measure_empty_line: bool,
+        /// The pixel density of the window the text is in, or 0 where that is
+        /// not known.
+        pub scale: f32,
         /// A shaped layout of this paragraph (`rn_gpui_prepare_text`) that the
         /// op owns, and the content width it was shaped for. 0 for none.
         pub prepared: u64,

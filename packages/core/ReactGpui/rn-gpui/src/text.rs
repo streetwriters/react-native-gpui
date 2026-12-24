@@ -81,7 +81,7 @@ impl ParagraphKey {
             fit: paragraph
                 .adjusts_to_fit
                 .then_some(paragraph.min_font_scale.to_bits()),
-            scale: device_scale().to_bits(),
+            scale: scale_of(paragraph).to_bits(),
             empty_line: paragraph.measure_empty_line,
         }
     }
@@ -97,6 +97,7 @@ struct ShapedParagraph {
     height: f32,
     visual_lines: usize,
     text_align: TextAlign,
+    scale: f32,
 }
 
 struct TextService {
@@ -200,6 +201,15 @@ static DEVICE_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32
 
 /// The pixel density line metrics are rounded at. A browser lays text out in
 /// device pixels, so a line is a whole number of them.
+fn scale_of(paragraph: &ParagraphFlat) -> f32 {
+    if paragraph.scale > 0.0 {
+        paragraph.scale
+    } else {
+        device_scale()
+    }
+}
+
+/// The density of the window that changed last, for text of no known window.
 pub(crate) fn set_device_scale(scale: f32) {
     if scale.is_finite() && scale > 0.0 {
         DEVICE_SCALE.store(scale.to_bits(), std::sync::atomic::Ordering::Relaxed);
@@ -926,7 +936,7 @@ impl TextService {
                 descent = descent.max(f32::from(self.text_system.descent(run.font_id, size)).abs());
             }
             let line_height = explicit_line_height.unwrap_or_else(|| {
-                let scale = device_scale();
+                let scale = scale_of(paragraph);
                 (((ascent * scale).round() + (descent * scale).round()) / scale).max(1.0)
             });
             line_metrics.push((ascent, descent));
@@ -943,7 +953,7 @@ impl TextService {
             let ascent = f32::from(self.text_system.ascent(font_id, size));
             let descent = f32::from(self.text_system.descent(font_id, size)).abs();
             measured_height = explicit_line_height.unwrap_or_else(|| {
-                let scale = device_scale();
+                let scale = scale_of(paragraph);
                 (((ascent * scale).round() + (descent * scale).round()) / scale).max(1.0)
             });
         }
@@ -964,6 +974,7 @@ impl TextService {
             height: measured_height,
             visual_lines,
             text_align: text_align(resolve_alignment(paragraph.text_align)),
+            scale: scale_of(paragraph),
         });
         let mut cache = self
             .cache
@@ -987,7 +998,7 @@ pub fn install_measure_handler(cx: &mut App) {
     let prepare_service = service.clone();
     let _ = rn_gpui_sys::PREPARE_HANDLER.set(Box::new(move |paragraph, width| {
         let shaped = prepare_service.shape(paragraph, width);
-        let scale = device_scale();
+        let scale = scale_of(paragraph);
         (
             shaped.clone() as Arc<dyn std::any::Any + Send + Sync>,
             MeasureResult {
@@ -998,7 +1009,7 @@ pub fn install_measure_handler(cx: &mut App) {
     }));
     let _ = rn_gpui_sys::MEASURE_HANDLER.set(Box::new(move |paragraph, width, _height| {
         let shaped = service.shape(paragraph, width);
-        let scale = device_scale();
+        let scale = scale_of(paragraph);
         MeasureResult {
             width: shaped.width,
             height: (shaped.height * scale).round() / scale,
@@ -1153,6 +1164,7 @@ impl ParagraphPainter {
                     width,
                     height,
                     text_align: text_align(resolve_alignment(paragraph.text_align)),
+                    scale: scale_of(paragraph),
                 })
             });
         log::debug!(
@@ -1486,8 +1498,8 @@ fn baseline_correction(
     line: &gpui::WrappedLine,
     line_height: f32,
     (ascent, descent): (f32, f32),
+    scale: f32,
 ) -> f32 {
-    let scale = device_scale();
     let (rounded_ascent, rounded_descent) = ((ascent * scale).round(), (descent * scale).round());
     let browser = (rounded_ascent
         + ((line_height * scale - rounded_ascent - rounded_descent) / 2.0).floor())
@@ -1505,11 +1517,11 @@ fn background_top(
     line: &gpui::WrappedLine,
     line_height: f32,
     (ascent, descent): (f32, f32),
+    scale: f32,
 ) -> f32 {
     if !line.wrap_boundaries.is_empty() {
         return 0.0;
     }
-    let scale = device_scale();
     let content = (ascent * scale).round() + (descent * scale).round();
     ((line_height * scale - content) / 2.0).floor() / scale
 }
@@ -1518,11 +1530,11 @@ fn background_height(
     line: &gpui::WrappedLine,
     line_height: f32,
     (ascent, descent): (f32, f32),
+    scale: f32,
 ) -> f32 {
     if !line.wrap_boundaries.is_empty() {
         return line_height;
     }
-    let scale = device_scale();
     ((ascent * scale).round() + (descent * scale).round()) / scale
 }
 
@@ -1542,14 +1554,24 @@ fn paint_lines(
     {
         let baseline = point(
             origin.x,
-            y + px(baseline_correction(line, *line_height, *metrics)),
+            y + px(baseline_correction(
+                line,
+                *line_height,
+                *metrics,
+                shaped.scale,
+            )),
         );
         let _ = line.paint_background(
             point(
                 origin.x,
-                y + px(background_top(line, *line_height, *metrics)),
+                y + px(background_top(line, *line_height, *metrics, shaped.scale)),
             ),
-            px(background_height(line, *line_height, *metrics)),
+            px(background_height(
+                line,
+                *line_height,
+                *metrics,
+                shaped.scale,
+            )),
             shaped.text_align,
             Some(bounds),
             window,

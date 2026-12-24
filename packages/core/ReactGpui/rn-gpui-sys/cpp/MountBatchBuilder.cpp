@@ -709,6 +709,7 @@ MountOp buildMountOp(const ShadowViewMutation& mutation) {
         }
       }
     }
+    op.paragraph.scale = shadowView.layoutMetrics.pointScaleFactor;
   }
   return op;
 }
@@ -755,9 +756,11 @@ GpuiTextSize measureParagraphThroughRust(
     const AttributedString& text,
     const ParagraphAttributes& attributes,
     float maxWidth,
-    float maxHeight) {
-  const auto result = rn_gpui_measure_text(
-      paragraphForMeasure(text, attributes), maxWidth, maxHeight);
+    float maxHeight,
+    float scale) {
+  auto paragraph = paragraphForMeasure(text, attributes);
+  paragraph.scale = scale;
+  const auto result = rn_gpui_measure_text(paragraph, maxWidth, maxHeight);
   return GpuiTextSize{.width = result.width, .height = result.height};
 }
 

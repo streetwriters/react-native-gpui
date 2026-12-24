@@ -38,7 +38,7 @@ TextLayoutManager::TextLayoutManager(
 TextMeasurement TextLayoutManager::measure(
     const AttributedStringBox& attributedStringBox,
     const ParagraphAttributes& paragraphAttributes,
-    const TextLayoutContext& /*layoutContext*/,
+    const TextLayoutContext& layoutContext,
     const LayoutConstraints& layoutConstraints) const {
   const auto& fragments = attributedStringBox.getValue().getFragments();
 
@@ -60,7 +60,8 @@ TextMeasurement TextLayoutManager::measure(
         attributedStringBox.getValue(),
         paragraphAttributes,
         layoutConstraints.maximumSize.width,
-        layoutConstraints.maximumSize.height);
+        layoutConstraints.maximumSize.height,
+        layoutContext.pointScaleFactor);
   }
 
   return TextMeasurement{
