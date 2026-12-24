@@ -228,7 +228,10 @@ export class DesktopApp {
   private readonly socket: WebSocket;
   private readonly token: string;
   private idleOptions: IdleOptions = {};
-  private readonly allowedErrors: RegExp[] = [];
+  private readonly allowedErrors: RegExp[] = [
+    // A virtual X11 display has no mouse.
+    /Found no xinput mouse pointers/u,
+  ];
   /** Byte offset of the log already judged by `assertNoErrors`. */
   private assertedLogLength: number | undefined;
   private nextId = 1;

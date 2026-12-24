@@ -6,6 +6,7 @@ All notable changes to `@react-native-gpui/testing` are listed here. Each versio
 
 - For React Native 0.89.
 - The unit test mock of `react-native` exports `ReactNativeVersion`.
+- A test no longer fails on a virtual X11 display because GPUI finds no mouse there.
 
 ## 0.87.0-alpha.4 - 2026-11-30
 
