@@ -12,6 +12,8 @@
 #include <boost/asio/ssl.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <boost/beast/core.hpp>
+#include <boost/beast/core/detail/base64.hpp>
+#include <boost/beast/http.hpp>
 #include <boost/beast/ssl.hpp>
 #include <boost/beast/websocket.hpp>
 #include <folly/Uri.h>
@@ -41,6 +43,9 @@ std::string systemCaBundle();
 /// Makes a TLS context ask Windows whether to trust a server
 /// (GpuiCertificates.cpp).
 void verifyWithSystem(SSL_CTX* context, const std::string& hostname);
+/// The URL of the proxy a WebSocket to `url` goes through, or an empty string
+/// (GpuiNetworkConfig.cpp).
+std::string webSocketProxy(const std::string& url);
 } // namespace rngpui
 
 namespace facebook::react {
@@ -162,7 +167,10 @@ struct WebSocketClient::Impl final : public std::enable_shared_from_this<Impl> {
 
   void send(std::shared_ptr<OutgoingMessage> message);
   void open();
+  void tunnel();
+  void connected();
   void handshake();
+  std::string authority() const;
   void opened(boost::system::error_code ec);
   void failed(const std::string& error);
   void listen();
@@ -193,6 +201,7 @@ struct WebSocketClient::Impl final : public std::enable_shared_from_this<Impl> {
   OnClosedFrameCallback onClosedFrameCallback_;
 
   std::optional<folly::Uri> uri_;
+  std::optional<folly::Uri> proxy_;
   std::vector<std::pair<std::string, std::string>> headers_;
   std::vector<std::string> protocols_;
   // Written before the connect callback runs, and read from it.
@@ -205,6 +214,10 @@ struct WebSocketClient::Impl final : public std::enable_shared_from_this<Impl> {
   std::optional<AnyWebSocket> ws_;
   boost::beast::multi_buffer buffer_;
   boost::beast::websocket::response_type response_;
+  // The proxy's answer to CONNECT, which has no body.
+  std::optional<boost::beast::http::response_parser<
+      boost::beast::http::empty_body>>
+      proxyResponse_;
 
   std::deque<std::shared_ptr<OutgoingMessage>> messagesOut_;
   bool isOpen_{false};
@@ -401,9 +414,26 @@ void WebSocketClient::Impl::open() {
     ws_.emplace(std::in_place_type<PlainWebSocket>, ioContext_);
   }
 
-  const auto port = uri_->port() == 0 ? (secure ? 443 : 80) : uri_->port();
+  auto connectTo = hostname;
+  int port = uri_->port() == 0 ? (secure ? 443 : 80) : uri_->port();
+  if (const auto proxy = rngpui::webSocketProxy(uri_->str()); !proxy.empty()) {
+    try {
+      proxy_ = folly::Uri{proxy};
+    } catch (const std::exception&) {
+      failed("The proxy's address is not valid");
+      return;
+    }
+    if (proxy_->scheme() == "http") {
+      connectTo = proxy_->hostname();
+      port = proxy_->port();
+    } else {
+      LOG(WARNING) << "[gpui-ws] WebSockets go through HTTP proxies only; "
+                   << "connecting directly";
+      proxy_.reset();
+    }
+  }
   resolver_.async_resolve(
-      hostname,
+      connectTo,
       std::to_string(port),
       [self = shared_from_this()](
           boost::system::error_code ec,
@@ -427,27 +457,96 @@ void WebSocketClient::Impl::open() {
                   self->failed("Failed to connect: " + connectError.message());
                   return;
                 }
-                if (!std::holds_alternative<TlsWebSocket>(*self->ws_)) {
-                  self->handshake();
-                  return;
+                if (self->proxy_) {
+                  self->tunnel();
+                } else {
+                  self->connected();
                 }
-                std::get<TlsWebSocket>(*self->ws_)
-                    .next_layer()
-                    .async_handshake(
-                        boost::asio::ssl::stream_base::client,
-                        [self](boost::system::error_code tlsError) {
-                          if (self->isClosing_) {
-                            return;
-                          }
-                          if (tlsError) {
-                            self->failed(
-                                "TLS handshake failed: " + tlsError.message());
-                            return;
-                          }
-                          self->handshake();
-                        });
               });
         });
+      });
+}
+
+std::string WebSocketClient::Impl::authority() const {
+  const int port = uri_->port() != 0 ? uri_->port()
+      : uri_->scheme() == "wss"      ? 443
+                                     : 80;
+  return uri_->host() + ":" + std::to_string(port);
+}
+
+// Asks the proxy for a connection to the server.
+void WebSocketClient::Impl::tunnel() {
+  auto request = std::make_shared<std::string>(
+      "CONNECT " + authority() + " HTTP/1.1\r\nHost: " + authority() + "\r\n");
+  if (!proxy_->username().empty()) {
+    const auto login = proxy_->username() + ":" + proxy_->password();
+    std::string encoded(
+        boost::beast::detail::base64::encoded_size(login.size()), '\0');
+    encoded.resize(
+        boost::beast::detail::base64::encode(
+            encoded.data(), login.data(), login.size()));
+    *request += "Proxy-Authorization: Basic " + encoded + "\r\n";
+  }
+  *request += "\r\n";
+  withSocket([&, self = shared_from_this()](auto& socket) {
+    auto& stream = boost::beast::get_lowest_layer(socket);
+    boost::asio::async_write(
+        stream,
+        boost::asio::buffer(*request),
+        [self, request, &stream](
+            boost::system::error_code writeError, std::size_t /*size*/) {
+          if (self->isClosing_) {
+            return;
+          }
+          if (writeError) {
+            self->failed("The proxy hung up: " + writeError.message());
+            return;
+          }
+          self->proxyResponse_.emplace();
+          self->proxyResponse_->skip(true);
+          boost::beast::http::async_read_header(
+              stream,
+              self->buffer_,
+              *self->proxyResponse_,
+              [self](
+                  boost::system::error_code readError, std::size_t /*size*/) {
+                if (self->isClosing_) {
+                  return;
+                }
+                if (readError) {
+                  self->failed("The proxy hung up: " + readError.message());
+                  return;
+                }
+                const auto status = self->proxyResponse_->get().result_int();
+                if (status < 200 || status > 299) {
+                  self->failed(
+                      "The proxy refused the connection: " +
+                      std::to_string(status));
+                  return;
+                }
+                self->buffer_.consume(self->buffer_.size());
+                self->connected();
+              });
+        });
+  });
+}
+
+void WebSocketClient::Impl::connected() {
+  if (!std::holds_alternative<TlsWebSocket>(*ws_)) {
+    handshake();
+    return;
+  }
+  std::get<TlsWebSocket>(*ws_).next_layer().async_handshake(
+      boost::asio::ssl::stream_base::client,
+      [self = shared_from_this()](boost::system::error_code ec) {
+        if (self->isClosing_) {
+          return;
+        }
+        if (ec) {
+          self->failed("TLS handshake failed: " + ec.message());
+          return;
+        }
+        self->handshake();
       });
 }
 

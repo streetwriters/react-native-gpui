@@ -22,6 +22,26 @@ async function get(url: string) {
   }
 }
 
+/** Opens a socket, closes it at its first message, and reports both. */
+const talk = (url: string) =>
+  new Promise<string>(resolve => {
+    const socket = new WebSocket(url, ['graphql-ws', 'other'], {
+      headers: { authorization: 'Bearer token' },
+    });
+    let received = '';
+    socket.onmessage = event => {
+      received = event.data;
+      socket.close(4001, 'done');
+    };
+    socket.onerror = event => {
+      received = (event as unknown as { message: string }).message;
+    };
+    socket.onclose = event =>
+      resolve(
+        `${socket.protocol} | ${received} | ${event.code} ${event.reason}`,
+      );
+  });
+
 const SCENARIOS: Record<string, (host?: string) => Promise<string>> = {
   proxy: async () => {
     await Network.setProxy(PROXY);
@@ -183,23 +203,34 @@ const SCENARIOS: Record<string, (host?: string) => Promise<string>> = {
       request.send();
     });
   },
-  socket: () =>
-    new Promise(resolve => {
-      const socket = new WebSocket(
-        'ws://127.0.0.1:38518/socket',
-        ['graphql-ws', 'other'],
-        { headers: { authorization: 'Bearer token' } },
-      );
-      let received = '';
-      socket.onmessage = event => {
-        received = event.data;
-        socket.close(4001, 'done');
-      };
-      socket.onclose = event =>
+  gzip: async () => {
+    await Network.setProxy('direct');
+    return new Promise(resolve => {
+      const request = new XMLHttpRequest();
+      request.open('GET', 'http://127.0.0.1:38518/gzip');
+      let total = '';
+      request.onprogress = event =>
+        (total = event.lengthComputable ? `${event.total}` : 'unknown');
+      request.onload = () => {
+        const text = request.responseText;
+        const whole = text === '日本語'.repeat(5000);
         resolve(
-          `${socket.protocol} | ${received} | ${event.code} ${event.reason}`,
+          `${request.status} ${whole ? 45000 : 'broken'} bytes, total ${total}`,
         );
-    }),
+      };
+      request.onerror = () => resolve('failed');
+      request.send();
+    });
+  },
+  socket: () => talk('ws://127.0.0.1:38518/socket'),
+  proxiedSocket: async () => {
+    await Network.setProxy('http://user:secret@127.0.0.1:38517');
+    return talk('ws://proxied.invalid/socket');
+  },
+  refusedSocket: async () => {
+    await Network.setProxy(PROXY);
+    return talk('ws://refused.invalid/socket');
+  },
   deadSocket: () =>
     new Promise(resolve => {
       const socket = new WebSocket('ws://127.0.0.1:38518/dead');

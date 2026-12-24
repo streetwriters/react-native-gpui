@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import {
   launchApp,
@@ -57,6 +58,21 @@ beforeAll(async () => {
     proxied.push(`${request.method} ${request.url}`);
     response.end('from-proxy');
   });
+  proxy.on('connect', (request, socket) => {
+    proxied.push(
+      `CONNECT ${request.url} ${request.headers['proxy-authorization']}`,
+    );
+    if (!request.url?.startsWith('proxied.invalid')) {
+      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      return;
+    }
+    const upstream = net.connect(TARGET_PORT, '127.0.0.1', () => {
+      socket.write('HTTP/1.1 200 Connection established\r\n\r\n');
+      upstream.pipe(socket).pipe(upstream);
+    });
+    upstream.on('error', () => socket.destroy());
+    socket.on('error', () => upstream.destroy());
+  });
   target = http.createServer((request, response) => {
     direct.push(`${request.method} ${request.url}`);
     if (request.url?.startsWith('/redirect/')) {
@@ -78,6 +94,19 @@ beforeAll(async () => {
       const bytes = Buffer.from('日本語');
       response.write(bytes.subarray(0, 4));
       setTimeout(() => response.end(bytes.subarray(4)), 200);
+      return;
+    }
+    if (request.url === '/gzip') {
+      if (!request.headers['accept-encoding']?.includes('gzip')) {
+        response.end('not asked for');
+        return;
+      }
+      const packed = gzipSync('日本語'.repeat(5000));
+      response.writeHead(200, {
+        'content-encoding': 'gzip',
+        'content-length': packed.length,
+      });
+      response.end(packed);
       return;
     }
     if (request.url === '/never') return;
@@ -216,6 +245,19 @@ test('requests to one server share a connection', async () => {
 
 test('streamed text arrives in whole characters, after its status', async () => {
   expect(await run('stream')).toBe('200 日, 日本語');
+});
+
+test('a compressed response arrives as it was written', async () => {
+  expect(await run('gzip')).toBe('200 45000 bytes, total unknown');
+});
+
+test('a WebSocket goes through the proxy, or says that it was refused', async () => {
+  expect(await run('proxiedSocket')).toBe(
+    'graphql-ws | Bearer token | 4001 done',
+  );
+  const login = Buffer.from('user:secret').toString('base64');
+  expect(proxied).toContain(`CONNECT proxied.invalid:80 Basic ${login}`);
+  expect(await run('refusedSocket')).toContain('403');
 });
 
 test('a WebSocket sends its protocols and headers and reports the close', async () => {

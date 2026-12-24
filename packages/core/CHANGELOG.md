@@ -55,6 +55,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - `Text` draws `textDecorationColor`, and `textDecorationStyle: 'wavy'`.
 - The docs list what `Text`, `Image` and native-driven animations do not support yet. They said every prop worked.
 - `fetch`, `XMLHttpRequest` and image requests ask for gzip and deflate responses and unpack them. Every response came uncompressed.
+- Requests follow the proxy server and exceptions set in the Windows settings, and a `WebSocket` goes through an HTTP proxy, with a login when its URL has one. Automatic configuration scripts are not read.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

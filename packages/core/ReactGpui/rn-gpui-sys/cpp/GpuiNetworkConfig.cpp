@@ -19,6 +19,23 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <SystemConfiguration/SCDynamicStoreCopySpecific.h>
 #endif
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+// The build undefines these, which winhttp.h uses.
+#define IN
+#define OUT
+#include <winhttp.h>
+#undef IN
+#undef OUT
+#pragma comment(lib, "winhttp")
+#endif
 
 namespace rngpui {
 
@@ -433,6 +450,52 @@ Rules systemRules() {
 }
 #endif
 
+#if defined(_WIN32)
+std::string takeUtf8(LPWSTR text) {
+  if (text == nullptr) {
+    return "";
+  }
+  const int size =
+      WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+  std::string result(size > 0 ? static_cast<size_t>(size) - 1 : 0, '\0');
+  if (size > 1) {
+    WideCharToMultiByte(
+        CP_UTF8, 0, text, -1, result.data(), size, nullptr, nullptr);
+  }
+  GlobalFree(text);
+  return result;
+}
+
+// The proxy set in the Windows settings, read at most every few seconds.
+Rules systemRules() {
+  static std::mutex mutex;
+  static Rules cached;
+  static std::optional<std::chrono::steady_clock::time_point> readAt;
+  std::lock_guard<std::mutex> lock(mutex);
+  const auto now = std::chrono::steady_clock::now();
+  if (readAt && now - *readAt < std::chrono::seconds(5)) {
+    return cached;
+  }
+  Rules rules;
+  WINHTTP_CURRENT_USER_IE_PROXY_CONFIG settings{};
+  if (WinHttpGetIEProxyConfigForCurrentUser(&settings) != FALSE) {
+    // Both lists are separated by semicolons or spaces.
+    auto servers = takeUtf8(settings.lpszProxy);
+    auto exceptions = takeUtf8(settings.lpszProxyBypass);
+    GlobalFree(settings.lpszAutoConfigUrl);
+    std::replace(servers.begin(), servers.end(), ' ', ';');
+    std::replace(exceptions.begin(), exceptions.end(), ' ', ';');
+    if (const auto error = parseRules(servers, rules); !error.empty()) {
+      LOG(WARNING) << "[network] the system's proxy setting: " << error;
+    }
+    parseBypassList(exceptions, rules);
+  }
+  cached = rules;
+  readAt = now;
+  return rules;
+}
+#endif
+
 // The proxy for `url` under `rules`, or nullopt for none.
 std::optional<std::string> proxyFor(
     const Rules& rules,
@@ -476,7 +539,7 @@ std::optional<std::string> resolveProxy(const std::string& url) {
     case Mode::Fixed:
       return proxyFor(snapshot.fixed, url);
     case Mode::System:
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(_WIN32)
       return proxyFor(systemRules(), url);
 #else
       // Elsewhere libcurl reads HTTP_PROXY, HTTPS_PROXY and NO_PROXY itself.
@@ -550,6 +613,10 @@ std::string systemCaBundle() {
 #else
   return {};
 #endif
+}
+
+std::string webSocketProxy(const std::string& url) {
+  return resolveProxy(url).value_or("");
 }
 
 void applyNetworkConfig(CURL* handle, const std::string& url) {
