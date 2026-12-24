@@ -87,6 +87,9 @@ pub(crate) fn install(window: &mut Window) {
         }
     });
     window.on_mouse_event(|event: &PinchEvent, phase, window, cx| {
+        if phase == DispatchPhase::Capture {
+            crate::loom::pinched(event, cx);
+        }
         if phase == DispatchPhase::Capture && intercept(Wheel::Pinch(event.clone()), window, cx) {
             cx.stop_propagation();
         }

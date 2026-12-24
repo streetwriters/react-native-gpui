@@ -16,6 +16,54 @@ const { execFileSync } = require('node:child_process');
 
 const RENDERERS = ['fabric', 'loom'];
 const JS_THREADS = ['background', 'main'];
+
+// Loom's start-up settings an app may write under `loom` in desktop.json.
+// `jsRenderer` picks who runs React: Fabric's JavaScript or Loom's own.
+const LOOM_SETTINGS = {
+  jsRenderer: ['fabric', 'loom'],
+  jsFold: 'boolean',
+  snapshot: 'boolean',
+  snapshotTrace: 'boolean',
+  snapshotIgnoreSystemScheme: 'boolean',
+  transitions: 'boolean',
+  propCheck: 'boolean',
+  computeAhead: 'boolean',
+  earlyCreate: 'boolean',
+  deferHiddenViews: 'boolean',
+  jankReporter: 'boolean',
+  jankBudgetMs: 'number',
+  profileWorker: 'boolean',
+};
+
+/** `loom` of desktop.json as the `name=value` list the native host reads. */
+function loomSettings(values) {
+  return Object.entries(values)
+    .map(([name, value]) => {
+      const kind = Object.hasOwn(LOOM_SETTINGS, name)
+        ? LOOM_SETTINGS[name]
+        : undefined;
+      if (kind === undefined) {
+        throw new Error(
+          `loom.${name} is not a setting; the settings are ${Object.keys(LOOM_SETTINGS).join(', ')}`,
+        );
+      }
+      if (Array.isArray(kind)) {
+        if (!kind.includes(value)) {
+          throw new Error(
+            `loom.${name} must be one of ${kind.map(item => `"${item}"`).join(', ')}, got ${JSON.stringify(value)}`,
+          );
+        }
+        return `${name}=${kind.indexOf(value)}`;
+      }
+      if (typeof value !== kind) {
+        throw new Error(
+          `loom.${name} must be a ${kind}, got ${JSON.stringify(value)}`,
+        );
+      }
+      return `${name}=${Math.round(Number(value))}`;
+    })
+    .join(',');
+}
 const PIN_PATH = path.join(__dirname, '..', 'ReactGpui', 'loom-pin.json');
 
 const CONFIG_FILES = {
@@ -47,7 +95,7 @@ function readJson(file) {
   }
 }
 
-/** `{ renderer, jsThread }` for an app, validated. */
+/** `{ renderer, jsThread, jsRenderer, settings }` for an app, validated. */
 function rendererConfig(
   projectRoot,
   { env = process.env, platform = process.platform } = {},
@@ -60,9 +108,11 @@ function rendererConfig(
   ];
   let renderer;
   let jsThread;
+  const loom = {};
   for (const file of files) {
     if (file && file.renderer !== undefined) renderer = file.renderer;
     if (file && file.jsThread !== undefined) jsThread = file.jsThread;
+    if (file && file.loom !== undefined) Object.assign(loom, file.loom);
   }
   const overridden = Boolean(env.RN_GPUI_RENDERER);
   renderer = env.RN_GPUI_RENDERER || renderer || 'fabric';
@@ -84,9 +134,19 @@ function rendererConfig(
       throw new Error('jsThread is only available with "renderer": "loom"');
     }
   }
+  // Loom's own JavaScript renderer is what its packages are written for.
+  const settings =
+    renderer === 'loom'
+      ? loomSettings({ jsRenderer: 'loom', ...loom })
+      : loomSettings(loom);
+  if (renderer !== 'loom' && settings !== '' && !overridden) {
+    throw new Error('loom is only available with "renderer": "loom"');
+  }
   return {
     renderer,
     jsThread: renderer === 'loom' ? (jsThread ?? 'background') : undefined,
+    jsRenderer: renderer === 'loom' ? (loom.jsRenderer ?? 'loom') : undefined,
+    settings: renderer === 'loom' ? settings : undefined,
   };
 }
 
@@ -243,10 +303,134 @@ async function loomPackageDir(env = process.env) {
       scratch,
       '--strip-components=1',
     ]);
+    supplyDependencies(scratch);
     fs.rmSync(finalDir, { recursive: true, force: true });
     fs.renameSync(scratch, finalDir);
   });
   return packageDir;
+}
+
+/** The directory of `name` as code in `from` finds it, or null. */
+function packageDirectory(name, from) {
+  for (let dir = from; ; dir = path.dirname(dir)) {
+    const candidate = path.join(dir, 'node_modules', name);
+    if (fs.existsSync(path.join(candidate, 'package.json'))) return candidate;
+    if (path.dirname(dir) === dir) return null;
+  }
+}
+
+/**
+ * What Loom's build tools require from npm, copied next to the unpacked
+ * archive, which has no node_modules of its own.
+ */
+function supplyDependencies(archiveRoot) {
+  const preset = path.dirname(
+    require.resolve('@react-native/babel-preset/package.json'),
+  );
+  for (const [name, from] of [
+    ['react-reconciler', __dirname],
+    ['@babel/parser', preset],
+    ['hermes-parser', preset],
+    ['hermes-estree', preset],
+  ]) {
+    const source = packageDirectory(name, from);
+    if (source === null) throw new Error(`${name} is not installed`);
+    fs.cpSync(
+      fs.realpathSync(source),
+      path.join(archiveRoot, 'node_modules', name),
+      { recursive: true, dereference: true },
+    );
+  }
+}
+
+const LOOM_SCOPE = '@react-native-loom/';
+
+/** The Loom packages an app's package.json names. */
+function declaredLoomPackages(projectRoot) {
+  const manifest = readJson(path.join(projectRoot, 'package.json')) ?? {};
+  return Object.keys({
+    ...manifest.dependencies,
+    ...manifest.devDependencies,
+    ...manifest.peerDependencies,
+  }).filter(
+    name => name === 'react-native-loom' || name.startsWith(LOOM_SCOPE),
+  );
+}
+
+/**
+ * The pinned Loom's packages, copied into the app: from there they find the
+ * app's `react` and each other, as installed packages do.
+ */
+function appLoomPackageDir(projectRoot, packageDir, env = process.env) {
+  if (env.RN_GPUI_LOOM_DIR) return packageDir;
+  const { commit } = loomPin();
+  const packages = path.join(projectRoot, 'node_modules', '.loom', 'packages');
+  const stamp = path.join(packages, '.commit');
+  const copied = () =>
+    fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === commit;
+  if (!copied()) {
+    const source = path.dirname(packageDir);
+    const scratch = `${packages}.${process.pid}`;
+    const copy = (from, to) =>
+      fs.cpSync(from, to, {
+        recursive: true,
+        mode: fs.constants.COPYFILE_FICLONE,
+      });
+    copy(source, scratch);
+    copy(
+      path.join(path.dirname(source), 'node_modules'),
+      path.join(scratch, 'node_modules'),
+    );
+    fs.writeFileSync(path.join(scratch, '.commit'), commit);
+    try {
+      fs.rmSync(packages, { recursive: true, force: true });
+      fs.renameSync(scratch, packages);
+    } catch (error) {
+      // Autolink and Metro may start together.
+      fs.rmSync(scratch, { recursive: true, force: true });
+      if (!copied()) throw error;
+    }
+  }
+  return path.join(packages, path.basename(packageDir));
+}
+
+/**
+ * Links `react-native-loom`, and each `@react-native-loom/*` package the app
+ * names and npm did not install, into the app's node_modules, so the packages
+ * always match the renderer.
+ */
+function linkLoomPackages(projectRoot, packageDir) {
+  const modules = path.join(projectRoot, 'node_modules');
+  const ours = path.join(modules, '.loom', 'packages') + path.sep;
+  const names = new Set([
+    'react-native-loom',
+    ...declaredLoomPackages(projectRoot),
+  ]);
+  for (const name of names) {
+    const target =
+      name === 'react-native-loom'
+        ? packageDir
+        : path.join(path.dirname(packageDir), name.slice(LOOM_SCOPE.length));
+    const link = path.join(modules, name);
+    if (fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      const linked = path.resolve(path.dirname(link), fs.readlinkSync(link));
+      if (linked === target) continue;
+      // A link npm made (a workspace, `file:`) leads to a package of its own.
+      if (fs.existsSync(link) && !linked.startsWith(ours)) continue;
+      fs.rmSync(link);
+    } else if (packageDirectory(name, projectRoot) !== null) {
+      continue;
+    }
+    if (!fs.existsSync(path.join(target, 'package.json'))) {
+      throw new Error(`the pinned Loom has no package ${name}`);
+    }
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    try {
+      fs.symlinkSync(target, link, 'junction');
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
 }
 
 function installedReactNative(projectRoot) {
@@ -260,30 +444,26 @@ function installedReactNative(projectRoot) {
   };
 }
 
-/** Runs `loom materialize` for the app's `react-native` into the cache. */
+/**
+ * Runs `loom materialize` for the app's `react-native`. The tree goes where
+ * Loom's own tools look for it, `node_modules/.loom` of the app.
+ */
 async function materializedTree(projectRoot, env = process.env) {
   const pristine = installedReactNative(projectRoot);
-  const packageDir = await loomPackageDir(env);
+  const packageDir = appLoomPackageDir(
+    projectRoot,
+    await loomPackageDir(env),
+    env,
+  );
   const loomVersion = JSON.parse(
     fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8'),
   ).version;
-  const key = crypto
-    .createHash('sha256')
-    .update(`${packageDir}\0${pristine.dir}`)
-    .digest('hex')
-    .slice(0, 12);
-  const out = path.join(
-    cacheRoot(env),
-    'loom',
-    'trees',
-    `${pristine.version}-${key}`,
-    'react-native',
-  );
-  fs.mkdirSync(path.dirname(out), { recursive: true });
+  linkLoomPackages(projectRoot, packageDir);
+  const out = path.join(projectRoot, 'node_modules', '.loom', 'react-native');
   try {
     execFileSync(
       process.execPath,
-      [path.join(packageDir, 'bin', 'loom.js'), 'materialize', '--out', out],
+      [path.join(packageDir, 'bin', 'loom.js'), 'materialize'],
       { cwd: projectRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     );
   } catch (error) {
@@ -306,6 +486,14 @@ async function materializedTree(projectRoot, env = process.env) {
 function resolveRenderer(projectRoot, options = {}) {
   const config = rendererConfig(projectRoot, options);
   if (config.renderer === 'fabric') {
+    // The packages have versions of themselves for another renderer.
+    if (declaredLoomPackages(projectRoot).length > 0) {
+      execFileSync(
+        process.execPath,
+        [path.join(__dirname, 'renderer.js'), 'link', projectRoot],
+        { stdio: ['ignore', 'ignore', 'inherit'] },
+      );
+    }
     const { dir } = installedReactNative(projectRoot);
     return { ...config, reactNativeDir: dir, pristineReactNativeDir: dir };
   }
@@ -324,21 +512,25 @@ module.exports = {
   resolveRenderer,
   materializedTree,
   loomPackageDir,
+  linkLoomPackages,
   cacheRoot,
   loomPin,
 };
 
 if (require.main === module) {
   const [command, projectRoot] = process.argv.slice(2);
-  if (command !== 'tree' || !projectRoot) {
-    console.error('usage: renderer.js tree <project root>');
+  const commands = {
+    tree: async root =>
+      console.log(JSON.stringify(await materializedTree(root))),
+    link: async root =>
+      linkLoomPackages(root, appLoomPackageDir(root, await loomPackageDir())),
+  };
+  if (!Object.hasOwn(commands, command) || !projectRoot) {
+    console.error('usage: renderer.js tree|link <project root>');
     process.exit(2);
   }
-  materializedTree(path.resolve(projectRoot)).then(
-    tree => console.log(JSON.stringify(tree)),
-    error => {
-      console.error(error.message);
-      process.exit(1);
-    },
-  );
+  commands[command](path.resolve(projectRoot)).catch(error => {
+    console.error(error.message);
+    process.exit(1);
+  });
 }

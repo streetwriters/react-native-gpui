@@ -713,6 +713,8 @@ add_library(rn_gpui_core STATIC
   GpuiStartupSignpost.cpp
   GpuiJsEngine.cpp
   GpuiLogBoxSurfaceDelegate.cpp
+  # The Loom renderer's native inputs; empty functions in a Fabric build.
+  GpuiLoomPlatform.cpp
   GpuiMountingManager.cpp
   # The C++ half of the host component API: one generic props class, one
   # shadow node with a state-driven measure function, and a descriptor per

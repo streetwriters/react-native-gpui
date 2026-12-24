@@ -151,6 +151,9 @@ export function loadDesktopConfig(projectRoot, platform) {
   ) {
     errors.push('$.jsThread: only available with "renderer": "loom"');
   }
+  if (merged.loom !== undefined && (merged.renderer ?? 'fabric') !== 'loom') {
+    errors.push('$.loom: only available with "renderer": "loom"');
+  }
   if (errors.length > 0) {
     throw new Error(
       `invalid desktop/desktop.json:\n${errors.map(error => `  ${error}`).join('\n')}`,
@@ -218,7 +221,10 @@ function withDefaults(config, { appConfig, packageJson }) {
     ...(config.icon === undefined ? {} : { icon: config.icon }),
     renderer,
     ...(renderer === 'loom'
-      ? { jsThread: config.jsThread ?? 'background' }
+      ? {
+          jsThread: config.jsThread ?? 'background',
+          ...(config.loom === undefined ? {} : { loom: config.loom }),
+        }
       : {}),
     window,
     ...(config.accessory === undefined ? {} : { accessory: config.accessory }),

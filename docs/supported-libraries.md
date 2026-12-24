@@ -13,6 +13,10 @@ These libraries work on desktop with their own JavaScript API unchanged. Install
 | `react-native-reanimated`                   | `@react-native-gpui/reanimated`          | `4.9.x`, with Worklets `0.15.x`                                |
 | `react-native-worklets`                     | `@react-native-gpui/worklets`            | `0.15.x`                                                       |
 | `react-native-svg`                          | `@react-native-gpui/svg`                 | `15.15.x`                                                      |
+| `@react-native-loom/list`                   | `@react-native-gpui/loom-list`           | `0.1.x`, with the [Loom renderer](renderers)                   |
+| `@react-native-loom/motion`                 | `@react-native-gpui/loom-motion`         | `0.1.x`, with the [Loom renderer](renderers)                   |
+| `@react-native-loom/paint`                  | `@react-native-gpui/loom-paint`          | `0.1.x`, with the [Loom renderer](renderers)                   |
+| `@react-native-loom/transitions`            | `@react-native-gpui/loom-transitions`    | `0.1.x`, with the [Loom renderer](renderers)                   |
 | `@react-native-vector-icons/*`              | `@react-native-gpui/vector-icons`        | Icon fonts rasterized by the desktop shell                     |
 | `react-native-nitro-modules`                | `@react-native-gpui/nitro-modules`       | `0.37.x`, Nitro Modules and Nitro Views written in C++         |
 | `react-native-unistyles`                    | `@react-native-gpui/unistyles`           | `3.8.x`, needs the Nitro adapter above                         |

@@ -655,6 +655,7 @@ fn emit_change(this: &mut RNNodeView, window: &mut Window, cx: &mut Context<RNNo
     keep_caret_visible(this);
     let text = this.input().text.clone();
     let selection = utf16_range(&text, selected_range(this));
+    crate::loom::placeholder_shown(this.tag, text.is_empty());
     if let Some(store) = store_from(cx) {
         let host = store.read(cx).host.clone();
         host.dispatch_event(

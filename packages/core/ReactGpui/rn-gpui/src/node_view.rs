@@ -140,6 +140,8 @@ pub struct RNNodeView {
     transition_progress_sent: Option<(Instant, f32)>,
     transition_end_refreshed: Option<Instant>,
     pub(crate) scroll: Option<Box<crate::extensions::ScrollSpec>>,
+    /// Where a module draws the node, on top of its style.
+    placement: Option<Box<crate::extensions::Placement>>,
     /// The state of a scroll view, which other nodes go without.
     scroll_parts: Option<Box<ScrollParts>>,
     /// The mode `onModeChange` last reported, for a `VirtualView`.
@@ -855,6 +857,14 @@ impl RNNodeView {
         self.view.droppable
     }
 
+    pub(crate) fn placement(&self) -> Option<crate::extensions::Placement> {
+        self.placement.as_deref().copied()
+    }
+
+    pub(crate) fn set_placement(&mut self, placement: Option<crate::extensions::Placement>) {
+        self.placement = placement.map(Box::new);
+    }
+
     pub fn set_animated_transform(&mut self, transform: Option<[f32; 16]>) {
         self.animated_transform = transform.map(Box::new);
     }
@@ -1189,6 +1199,7 @@ impl RNNodeView {
                             });
                         }
                     }
+                    crate::loom::focused(tag, true);
                     focused_host.dispatch_event(
                         tag,
                         if is_text_input { "topFocus" } else { "focus" },
@@ -1217,6 +1228,7 @@ impl RNNodeView {
                             }),
                         );
                     }
+                    crate::loom::focused(tag, false);
                     host.dispatch_event(
                         tag,
                         if is_text_input { "topBlur" } else { "blur" },
@@ -1340,6 +1352,7 @@ impl RNNodeView {
             native_surface_counted: false,
             effect_group_descendants: 0,
             forms_effect_group: false,
+            placement: None,
             host_component,
             host_index: op.host_index,
             host_container,
@@ -1827,8 +1840,19 @@ impl RNNodeView {
         cx: &App,
     ) -> Vec<AnyElement> {
         let mut above = None;
+        let raised = |child: &Entity<RNNodeView>| {
+            child
+                .read(cx)
+                .placement
+                .as_ref()
+                .is_some_and(|placement| placement.raised)
+        };
+        let mut children: Vec<_> = children.iter().collect();
+        if children.iter().any(|(_, child)| raised(child)) {
+            children.sort_by_key(|(_, child)| raised(child));
+        }
         children
-            .iter()
+            .into_iter()
             .filter(|(_, child)| {
                 child.read(cx).component != crate::builtins::native_slot::COMPONENT
             })
@@ -1868,6 +1892,7 @@ impl RNNodeView {
             || self.view.mix_blend_mode != 0
             || self.view.isolate
             || self.mask_children
+            || crate::extensions::decorated(self.tag)
             || self.view.filter_json.contains("\"blur\"")
             || self.view.filter_json.contains("\"dropShadow\"")
     }
@@ -2028,6 +2053,18 @@ impl RNNodeView {
 
     /// The matrix GPUI draws this node's subtree under.
     fn gpui_transform(&self, scale: (f32, f32)) -> Option<gpui::TransformationMatrix> {
+        let styled = self.styled_transform(scale);
+        let placed = self.placement.as_ref().and_then(|placement| {
+            placement.matrix((self.frame.w * scale.0, self.frame.h * scale.1), scale)
+        });
+        match (placed, styled) {
+            (Some(placed), Some(styled)) => Some(placed.compose(styled)),
+            (placed, styled) => placed.or(styled),
+        }
+    }
+
+    /// The matrix of the node's own `transform`.
+    fn styled_transform(&self, scale: (f32, f32)) -> Option<gpui::TransformationMatrix> {
         let m = self.effective_transform()?;
         if crate::transform::is_three_dimensional(&m) {
             log::debug!(
@@ -4340,6 +4377,15 @@ impl Render for RNNodeView {
         if let Some(gradient) = self.gradient_element(frame, (scale_x, scale_y)) {
             element = element.child(gradient);
         }
+        let decorators = crate::extensions::decorators_of(self.tag);
+        if !decorators.is_empty() {
+            element = element.child(crate::extensions::layer(
+                &decorators,
+                self.tag,
+                (scale_x, scale_y),
+                false,
+            ));
+        }
         let mut text_overlay = None;
         if self.component == "TextInput" {
             crate::builtins::textinput::input::settle_replaced_text(self, window, cx);
@@ -4451,7 +4497,12 @@ impl Render for RNNodeView {
                     scale: (scale_x, scale_y),
                     event: scroll.event.clone(),
                     horizontal: scroll.horizontal,
-                    snap: scroll.snap.clone(),
+                    snap: scroll.snap.clone().map(|mut snap| {
+                        if snap.to_items {
+                            snap.items = self.items_along(scroll.horizontal, cx);
+                        }
+                        snap
+                    }),
                     gesture: self.parts_mut().gesture.clone(),
                     deceleration: scroll.deceleration,
                     max_offset: manual_extents.map(|(_, max)| max),
@@ -4511,6 +4562,7 @@ impl Render for RNNodeView {
                         let position = self.parts_mut().position.clone();
                         let handle = self.parts_mut().handle.clone();
                         let scale = (scale_x, scale_y);
+                        let tag = self.tag;
                         let view = cx.entity();
                         scroller =
                             scroller.on_scroll(move |event: &gpui::ScrollEvent, _window, _cx| {
@@ -4533,6 +4585,7 @@ impl Render for RNNodeView {
                                     return;
                                 }
                                 position.set(next);
+                                crate::extensions::scrolled(tag, next, _cx);
                                 handle.set_offset(point(
                                     px(-next.x * scale.0),
                                     px(-next.y * scale.1),
@@ -4948,7 +5001,15 @@ impl Render for RNNodeView {
                 ));
             }
         }
-        let element = element.children(outline_rules);
+        let mut element = element.children(outline_rules);
+        if !decorators.is_empty() {
+            element = element.child(crate::extensions::layer(
+                &decorators,
+                self.tag,
+                (scale_x, scale_y),
+                true,
+            ));
+        }
         let element = match text_overlay {
             Some(((painter, offset, size), clip)) => {
                 crate::text::ParagraphOverlay::new(element, painter, offset, size, clip)
@@ -4967,6 +5028,12 @@ impl Render for RNNodeView {
             .into_any_element(),
             None => element.into_any_element(),
         };
+        let element = if decorators.is_empty() {
+            element
+        } else {
+            crate::extensions::Decorated::new(element, self.tag, (scale_x, scale_y), decorators)
+                .into_any_element()
+        };
         let element = match self.gpui_transform((scale_x, scale_y)) {
             Some(matrix) => crate::transform::Transformed::new(element, matrix).into_any_element(),
             None => element,
@@ -4979,6 +5046,14 @@ impl Render for RNNodeView {
                 }
                 step => crate::filter::Grouped::with_step(element, step).into_any_element(),
             });
+        if let Some(opacity) = self
+            .placement
+            .as_ref()
+            .map(|placement| placement.opacity)
+            .filter(|opacity| *opacity < 1.0)
+        {
+            group_opacity = Some(group_opacity.unwrap_or(1.0) * opacity.max(0.0));
+        }
         if group_opacity.is_some() || blend != gpui::BlendMode::Normal || isolated {
             crate::filter::Grouped::blended(element, group_opacity.unwrap_or(1.0), blend, isolated)
                 .into_any_element()
@@ -6159,6 +6234,44 @@ impl RNNodeView {
         true
     }
 
+    /// Where each shown child starts along the scroll axis, and its size.
+    fn items_along(&self, horizontal: bool, cx: &App) -> Vec<(f32, f32)> {
+        self.children
+            .iter()
+            .map(|(_, child)| child.read(cx))
+            .filter(|child| !child.view.display_none)
+            .map(|child| match horizontal {
+                true => (child.frame.x, child.frame.w),
+                false => (child.frame.y, child.frame.h),
+            })
+            .collect()
+    }
+
+    pub(crate) fn move_scroll(
+        &mut self,
+        movement: crate::extensions::ScrollMove,
+        host: crate::host::Host,
+        cx: &mut Context<Self>,
+    ) {
+        if self.scroll.is_none() {
+            return;
+        }
+        match movement {
+            crate::extensions::ScrollMove::To { x, y, animated } => {
+                let max = self.max_scroll();
+                let target = point(x.clamp(0.0, max.0), y.clamp(0.0, max.1));
+                self.scroll_to(target, animated, host, cx);
+            }
+            crate::extensions::ScrollMove::By { x, y } => {
+                let from = self.scroll_offset();
+                let parts = self.parts_mut();
+                parts.position.set(point(from.x + x, from.y + y));
+                parts.handle_stale = true;
+                cx.notify();
+            }
+        }
+    }
+
     /// Moves the scroll offset the way `scrollTo` does: reported through
     /// `onScroll`, and handed to Fabric once it settles.
     pub(crate) fn scroll_to(
@@ -6215,6 +6328,7 @@ impl RNNodeView {
         cx: &mut Context<Self>,
     ) {
         self.parts_mut().position.set(offset);
+        crate::extensions::scrolled(self.tag, offset, cx);
         self.parts_mut().handle_stale = true;
         cx.notify();
         let host = host.clone();
@@ -6654,6 +6768,17 @@ impl Scroller {
     /// the scroll has come to rest.
     fn on_wheel(self: &Rc<Self>, event: &gpui::ScrollEvent, window: &mut Window, cx: &mut App) {
         let along = self.wheel_along(event);
+        if self.gesture.borrow().dragging {
+            match event.touch_phase {
+                gpui::TouchPhase::Moved if along > 0.0 && self.main_offset() <= 0.0 => {
+                    crate::extensions::pulled(self.tag, along, cx);
+                }
+                gpui::TouchPhase::Ended | gpui::TouchPhase::Cancelled => {
+                    crate::extensions::pull_released(self.tag, cx);
+                }
+                _ => {}
+            }
+        }
         if self.horizontal && event.modifiers.shift {
             let delta = event.delta.pixel_delta(px(20.));
             if f32::from(delta.x) == 0.0 && f32::from(delta.y) != 0.0 {
@@ -6889,6 +7014,7 @@ impl Scroller {
             return;
         }
         self.position.set(offset);
+        crate::extensions::scrolled(self.tag, offset, cx);
         let Some(store) = cx.try_global::<crate::store::StoreGlobal>() else {
             return;
         };

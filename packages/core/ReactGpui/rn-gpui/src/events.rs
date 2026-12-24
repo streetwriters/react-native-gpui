@@ -764,6 +764,18 @@ pub fn send(
         f32::from(location.x),
         f32::from(location.y),
     );
+    let ended = matches!(phase, Phase::End | Phase::Cancel);
+    let finish = |cx: &mut App| {
+        if ended {
+            store.update(cx, |store, _| store.active_touch_target = None);
+            crate::interaction::end_press(cx);
+        }
+    };
+    let Some(phase) = crate::extensions::press(target, position, phase, cx) else {
+        finish(cx);
+        frame_hook.arm(window);
+        return;
+    };
     host.dispatch_pointer_event(
         &target.chain,
         f32::from(position.x),
@@ -776,6 +788,7 @@ pub fn send(
         },
         now_ms(),
     );
+    crate::loom::press(target, position, phase, cx);
     match phase {
         Phase::Start => {
             host.dispatch_event(
@@ -826,10 +839,7 @@ pub fn send(
             );
         }
     }
-    if matches!(phase, Phase::End | Phase::Cancel) {
-        store.update(cx, |store, _| store.active_touch_target = None);
-        crate::interaction::end_press(cx);
-    }
+    finish(cx);
     // dispatchEvent queues React work; the frame hook is what calls RN's
     // RunLoopObserverManager::onRender and lets the JS scheduler consume it.
     frame_hook.arm(window);
@@ -1043,6 +1053,7 @@ pub fn hover(window: &mut Window, cx: &mut App, target: Option<&Target>, positio
         store.read(cx).frame_hook.arm(window);
         crate::interaction::set_hover(&next, cx);
     }
+    crate::loom::pointed(target, position, cx);
     crate::tooltip::pointer_over(window, cx, target, position);
 }
 
@@ -1093,6 +1104,31 @@ pub fn retarget_hover(window: &mut Window, cx: &mut App) {
     crate::interaction::refresh(cx);
 }
 
+/// Where `page`, a point of the surface, is in a view's own coordinates, and the
+/// view's size.
+pub(crate) fn local_in(
+    cx: &App,
+    tag: i32,
+    page: Point<Pixels>,
+) -> Option<(Point<Pixels>, (f32, f32))> {
+    let store = store_from(cx)?;
+    let node = store.read(cx).nodes.get(&tag)?.read(cx);
+    let (scale_x, scale_y) = node.cumulative_scale(cx);
+    let target = Target {
+        tag,
+        node_tag: tag,
+        origin: node.absolute_origin(cx),
+        window_offset: 0.0,
+        window_offset_x: 0.0,
+        zoom: 1.0,
+        scale_x,
+        scale_y,
+        inverses: node.transform_inverses(cx),
+        chain: Vec::new(),
+    };
+    Some((target.local_position(page), (node.frame.w, node.frame.h)))
+}
+
 pub fn leave_root(window: &mut Window, cx: &mut App) {
     let Some(store) = store_from(cx) else {
         return;
@@ -1108,27 +1144,8 @@ pub fn leave_root(window: &mut Window, cx: &mut App) {
     store.read(cx).pointer_inside.set(false);
     crate::tooltip::dismiss(window, cx);
     for tag in previous.iter() {
-        let location = store
-            .read(cx)
-            .nodes
-            .get(tag)
-            .map(|node| {
-                let node = node.read(cx);
-                Target {
-                    tag: *tag,
-                    node_tag: *tag,
-                    origin: node.absolute_origin(cx),
-                    window_offset: 0.0,
-                    window_offset_x: 0.0,
-                    zoom: 1.0,
-                    scale_x: node.cumulative_scale(cx).0,
-                    scale_y: node.cumulative_scale(cx).1,
-                    inverses: node.transform_inverses(cx),
-                    chain: Vec::new(),
-                }
-                .local_position(position)
-            })
-            .unwrap_or_else(|| point(px(0.), px(0.)));
+        let location =
+            local_in(cx, *tag, position).map_or_else(|| point(px(0.), px(0.)), |(local, _)| local);
         host.dispatch_event(
             *tag,
             "topPointerOut",
@@ -1140,6 +1157,7 @@ pub fn leave_root(window: &mut Window, cx: &mut App) {
             &pointer_payload(*tag, position, location, None, 0, ModifierState::none()),
         );
     }
+    crate::loom::pointed(None, position, cx);
     if !previous.is_empty() {
         store.read(cx).frame_hook.arm(window);
         crate::interaction::set_hover(&[], cx);

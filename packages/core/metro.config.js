@@ -147,6 +147,58 @@ function isReExportShim(filePath) {
   return shims.get(filePath);
 }
 
+/**
+ * Loom's own Metro integration around `config`: its JavaScript renderer, JSX
+ * runtime, Babel passes and the set-up of the packages an app installs. Its
+ * resolver runs inside ours, so desktop files and overrides still win.
+ */
+function withLoomRenderer(config, projectRoot, selection) {
+  const { resolveRequest, ...resolver } = config.resolver;
+  const usesPlugin = ['babel.config.js', 'babel.config.cjs', '.babelrc.js']
+    .map(name => path.join(projectRoot, name))
+    .some(
+      file =>
+        fs.existsSync(file) &&
+        fs.readFileSync(file, 'utf8').includes('react-native-loom/babel'),
+    );
+  // Read by the transform workers (internal/metro-babel-transformer.js).
+  process.env.RN_GPUI_LOOM_BABEL = usesPlugin
+    ? ''
+    : path.join(selection.loomPackageDir, 'babel');
+  process.env.LOOM_SKIP_PLUGIN_CHECK = '1';
+  // The tree was made when the renderer was resolved.
+  process.env.LOOM_SKIP_MATERIALIZE = '1';
+  const { withLoom } = require(
+    path.join(selection.loomPackageDir, 'integration', 'metro'),
+  );
+  // `directImports` would read React Native's exports past index.desktop.js.
+  const loom = withLoom({ ...config, resolver }, projectRoot, {
+    jsRenderer: selection.jsRenderer,
+    directImports: false,
+  });
+  const inner = loom.resolver.resolveRequest;
+  return {
+    ...loom,
+    resolver: {
+      ...loom.resolver,
+      resolveRequest: (context, moduleName, platform) =>
+        resolveRequest(
+          {
+            ...context,
+            resolveRequest: (innerContext, name, innerPlatform) =>
+              inner(
+                { ...innerContext, resolveRequest: context.resolveRequest },
+                name,
+                innerPlatform,
+              ),
+          },
+          moduleName,
+          platform,
+        ),
+    },
+  };
+}
+
 function makeMetroConfig({ projectRoot = process.cwd() } = {}) {
   const appRequire = createRequire(path.join(projectRoot, 'package.json'));
   // Loom's tree replaces the installed package everywhere React Native's
@@ -342,9 +394,13 @@ function makeMetroConfig({ projectRoot = process.cwd() } = {}) {
 
   // The active JS engine can adjust the config (e.g. its bytecode transform).
   const engineBundle = activeJsEngineBundle(projectRoot);
-  return typeof engineBundle?.metroConfig === 'function'
-    ? mergeConfig(config, engineBundle.metroConfig(config) ?? {})
-    : config;
+  const engineConfig =
+    typeof engineBundle?.metroConfig === 'function'
+      ? mergeConfig(config, engineBundle.metroConfig(config) ?? {})
+      : config;
+  return loomDir
+    ? withLoomRenderer(engineConfig, projectRoot, selection)
+    : engineConfig;
 }
 
 module.exports = { makeMetroConfig, findTreeRoot, nodeModulesUpToTreeRoot };

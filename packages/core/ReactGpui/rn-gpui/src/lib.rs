@@ -19,6 +19,7 @@ pub mod host_component;
 pub(crate) mod http_cache;
 pub(crate) mod image_loader;
 pub(crate) mod interaction;
+pub(crate) mod loom;
 pub mod native_surface;
 pub mod native_tree;
 #[cfg(target_os = "macos")]

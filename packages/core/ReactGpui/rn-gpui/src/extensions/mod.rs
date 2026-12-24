@@ -1,4 +1,19 @@
+mod decoration;
 pub mod input;
+mod placement;
+
+pub(crate) use decoration::{any as decorated, layer, of as decorators_of, press, Decorated};
+pub use decoration::{
+    invalidate_view, register_view_decorator, DecorationArea, PressPhase, ViewDecorator,
+};
+
+pub use crate::scroll_snap::SnapSpec;
+pub use placement::{
+    hold_view, on_main_thread, place_view, refresh_surface_layers, register_scroll_observer,
+    register_surface_layer, scroll_offset, scroll_view, view_bounds, HeldView, Placement,
+    ScrollMove, ScrollObserver, SurfaceLayer,
+};
+pub(crate) use placement::{pull_released, pulled, scrolled, surface_layers};
 
 use gpui::{AnyElement, App, Window};
 use rn_gpui_sys::ffi::RectF;

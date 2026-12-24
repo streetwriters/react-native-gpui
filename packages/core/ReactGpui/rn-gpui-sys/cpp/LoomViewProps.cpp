@@ -19,6 +19,7 @@
 #include <optional>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace rngpui {
 
@@ -43,8 +44,8 @@ struct ParseState {
   std::vector<BackgroundRepeat> backgroundRepeat;
   std::optional<AccessibilityState> accessibilityState;
   AccessibilityValue accessibilityValue;
-  const folly::dynamic* accessibilityRole{nullptr};
-  const folly::dynamic* role{nullptr};
+  std::optional<folly::dynamic> accessibilityRole;
+  std::optional<folly::dynamic> role;
   bool contextMenu{false};
   bool contextMenuCapture{false};
   bool wheel{false};
@@ -368,19 +369,19 @@ void setImportantForAccessibility(
 }
 
 void setAccessibilityRole(ParseState& state, const folly::dynamic& value) {
-  state.accessibilityRole = value.isNull() ? nullptr : &value;
+  if (!value.isNull()) {
+    state.accessibilityRole = value;
+  }
 }
 
 void setRole(ParseState& state, const folly::dynamic& value) {
-  state.role = value.isNull() ? nullptr : &value;
+  if (!value.isNull()) {
+    state.role = value;
+  }
 }
 
 void setSelectable(ParseState& state, const folly::dynamic& value) {
   state.flags.selectable = converted<bool>(state, value, false);
-}
-
-void setOnTextLayout(ParseState& state, const folly::dynamic& value) {
-  state.flags.onTextLayout = converted<bool>(state, value, false);
 }
 
 #define EDGE_ENTRIES(Fn, Type, Prefix, Suffix)              \
@@ -401,7 +402,7 @@ void setOnTextLayout(ParseState& state, const folly::dynamic& value) {
     Prefix "BlockStart" Suffix, &Fn<&Type::blockStart>    \
   }
 
-const std::unordered_map<std::string_view, Handler>& handlers() {
+const std::unordered_map<std::string_view, Handler>& namedHandlers() {
   static const std::unordered_map<std::string_view, Handler> table = {
       {"opacity", &setOpacity},
       {"backgroundColor", &setBackgroundColor},
@@ -502,25 +503,39 @@ const std::unordered_map<std::string_view, Handler>& handlers() {
       {"onWheel", &setOnWheel},
       {"onWheelCapture", &setOnWheelCapture},
       {"selectable", &setSelectable},
-      {"onTextLayout", &setOnTextLayout},
   };
+  return table;
+}
+
+// The handlers by prop key, null where a key has none.
+const std::vector<Handler>& handlers() {
+  static const std::vector<Handler> table = [] {
+    std::vector<Handler> byKey;
+    for (const auto& [name, handler] : namedHandlers()) {
+      const size_t key = LoomPropKeys::idOf(name);
+      if (byKey.size() <= key) {
+        byKey.resize(key + 1, nullptr);
+      }
+      byKey[key] = handler;
+    }
+    return byKey;
+  }();
   return table;
 }
 
 void finishAccessibility(ParseState& state) {
   auto& view = state.view;
   // `role` wins over `accessibilityRole` for both the trait and the name.
-  const auto* precedent =
-      state.role != nullptr ? state.role : state.accessibilityRole;
+  const auto& precedent = state.role ? state.role : state.accessibilityRole;
   AccessibilityTraits traits = AccessibilityTraits::None;
-  if (precedent != nullptr) {
+  if (precedent) {
     convert(state, *precedent, traits);
   }
-  if (state.accessibilityRole != nullptr) {
+  if (state.accessibilityRole) {
     view.accessibility_role =
         converted<std::string>(state, *state.accessibilityRole, std::string{});
   }
-  if (state.role != nullptr) {
+  if (state.role) {
     const auto role = converted<Role>(state, *state.role, Role::None);
     if (role != Role::None) {
       view.accessibility_role = toString(role);
@@ -585,21 +600,15 @@ void initLoomView(ViewPropsFlat& view) {
 
 void parseLoomViewProps(
     const PropsParserContext& context,
-    const folly::dynamic& props,
+    const LoomProps& props,
     ViewPropsFlat& view,
     LoomViewFlags& flags,
     std::unique_ptr<LoomViewDeps>& deps) {
   ParseState state{context, view, flags, deps};
   const auto& table = handlers();
-  if (props.isObject()) {
-    for (const auto& [key, value] : props.items()) {
-      if (!key.isString()) {
-        continue;
-      }
-      const auto found = table.find(key.getString());
-      if (found != table.end()) {
-        found->second(state, value);
-      }
+  for (const auto& entry : props) {
+    if (entry.key < table.size() && table[entry.key] != nullptr) {
+      table[entry.key](state, entry.value.toDynamic());
     }
   }
 
@@ -658,6 +667,19 @@ void parseLoomViewProps(
   if (deps && deps->transformOrigin.isSet()) {
     view.transform_origin_set = true;
   }
+}
+
+void setLoomTransform(
+    const PropsParserContext& context,
+    const LoomValue& value,
+    std::unique_ptr<LoomViewDeps>& deps) {
+  ViewPropsFlat view{};
+  LoomViewFlags flags;
+  ParseState state{context, view, flags, deps};
+  if (deps) {
+    deps->transform = {};
+  }
+  setTransform(state, value.toDynamic());
 }
 
 void resolveLoomViewLayout(

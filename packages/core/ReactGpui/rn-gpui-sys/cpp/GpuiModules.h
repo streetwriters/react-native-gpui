@@ -11,6 +11,10 @@
 // registerComponentProps(name, fn): JSON props for one component name.
 //   MountBatchBuilder calls it for that component and stores the result in
 //   MountOp.extension_props_json.
+// registerRawComponent(name, fn): a component React Native has no class for. It
+//   is a view, and `fn` makes its extension props from the props as JavaScript
+//   and the renderer wrote them, to which core adds `rightToLeft` when the view
+//   is laid out that way. The Loom renderer only.
 // registerMountObserver(observer): per-view mount callbacks. The observer owns
 //   its state; core hands it the view and nothing else.
 // registerWindowInsetsObserver(fn): the window's insets, on change.
@@ -50,6 +54,8 @@
 #include <ReactCommon/CallInvoker.h>
 #include <ReactCommon/TurboModule.h>
 
+#include <folly/dynamic.h>
+
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -77,6 +83,9 @@ namespace extension {
 using ComponentPropsFn = std::function<std::string(
     const std::string& componentName,
     const facebook::react::ShadowView& shadowView)>;
+
+using RawComponentPropsFn =
+    std::function<folly::dynamic(const folly::dynamic& props)>;
 
 // What an observer sees about a mounted view. Core fills only these fields;
 // the observer keeps any state of its own.
@@ -123,6 +132,7 @@ struct GpuiModuleHooks {
 // The extension registries. Modules write these; core reads them.
 struct GpuiExtensionHooks {
   std::unordered_map<std::string, extension::ComponentPropsFn> componentProps;
+  std::unordered_map<std::string, extension::RawComponentPropsFn> rawComponents;
   std::vector<extension::MountObserver> mountObservers;
   std::vector<extension::WindowInsetsFn> windowInsetsObservers;
   std::vector<std::function<void(const std::string&)>> colorSchemeObservers;
@@ -153,6 +163,10 @@ std::shared_ptr<facebook::react::TurboModule> createTurboModule(
 void registerComponentProps(
     const std::string& componentName,
     extension::ComponentPropsFn fn);
+
+void registerRawComponent(
+    const std::string& componentName,
+    extension::RawComponentPropsFn fn);
 
 // Appends an observer; registration order is call order.
 void registerMountObserver(extension::MountObserver observer);

@@ -147,10 +147,6 @@ LoomImage parseLoomImage(
   image.sources = read<std::vector<ImageSource>>(context, props, "source", {});
   image.blurRadius = read<Float>(context, props, "blurRadius", 0.f);
   JsonBody json;
-  if (!image.sources.empty()) {
-    json.string(
-        "uri", imageRequestUri(image.sources[0].uri, image.sources[0].headers));
-  }
   switch (read<ImageResizeMode>(
       context, props, "resizeMode", ImageResizeMode::Stretch)) {
     case ImageResizeMode::Contain:

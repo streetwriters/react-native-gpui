@@ -26,7 +26,12 @@ export default function ReuseUnderPointerFixture() {
       {Array.from({ length: mounted }, (_, index) => (
         <View
           key={`mounted-${index}`}
-          style={{ position: 'absolute', width: 1, height: 1 }}
+          style={{
+            position: 'absolute',
+            width: 1,
+            height: 1,
+            backgroundColor: '#eee',
+          }}
         />
       ))}
       <TextInput

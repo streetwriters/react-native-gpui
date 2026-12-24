@@ -296,6 +296,15 @@ describe('renderer', () => {
     );
   });
 
+  test('loom settings need the loom renderer', () => {
+    const root = createProject({
+      files: { 'desktop/desktop.json': { loom: { snapshot: true } } },
+    });
+    expect(() => loadDesktopConfig(root, 'macos')).toThrow(
+      /loom: only available with "renderer": "loom"/,
+    );
+  });
+
   test('an unknown renderer lists the choices', () => {
     const root = createProject({
       files: { 'desktop/desktop.json': { renderer: 'skia' } },

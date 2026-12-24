@@ -31,10 +31,18 @@ TextFragmentFlat flattenTextFragment(
     const facebook::react::TextAttributes& attributes,
     const std::string& text);
 
+ViewPropsFlat flattenView(const facebook::react::ShadowView& shadowView);
+
 ParagraphFlat flattenParagraphText(
     const facebook::react::AttributedString& attributedString,
     const facebook::react::ParagraphAttributes& attributes,
     bool selectable);
+
+/// Gives each fragment that is not `tag`'s own the tag of the Text it is from.
+void nameNestedText(
+    ParagraphFlat& paragraph,
+    const facebook::react::AttributedString& attributedString,
+    facebook::react::Tag tag);
 
 ParagraphFlat flattenInputText(
     const facebook::react::AttributedString& attributedString);

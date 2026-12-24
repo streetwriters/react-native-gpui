@@ -27,12 +27,72 @@
       "minLength": 1
     },
     "renderer": {
-      "description": "The renderer that mounts React's output. 'fabric' is React Native's renderer and the default. 'loom' is Loom, an alternative renderer pinned by @react-native-gpui/core; it builds the native runtime from source and does not support Reanimated. The RN_GPUI_RENDERER environment variable overrides this.",
+      "description": "The renderer that mounts React's output. 'fabric' is React Native's renderer and the default. 'loom' is Loom, an alternative renderer pinned by @react-native-gpui/core; see docs/renderers.md. The RN_GPUI_RENDERER environment variable overrides this.",
       "enum": ["fabric", "loom"]
     },
     "jsThread": {
       "description": "Where JavaScript runs with the 'loom' renderer. 'background' runs it on its own thread and is the default. 'main' runs it on the UI thread, so commits apply without a thread hop and a long task blocks painting. Only valid with \"renderer\": \"loom\". Fixed when the app is built; changing it rebuilds the Rust part of the runtime. The RN_GPUI_JS_THREAD environment variable overrides this for a build.",
       "enum": ["background", "main"]
+    },
+    "loom": {
+      "description": "Start-up settings of the 'loom' renderer. Only valid with \"renderer\": \"loom\". Fixed when the app is built; a run can add to them with the RN_GPUI_LOOM_SETTINGS environment variable (\"snapshot=1,transitions=0\").",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "jsRenderer": {
+          "description": "The JavaScript that runs React: 'loom' is Loom's own and the default, 'fabric' is React Native's. The @react-native-loom packages need 'loom'.",
+          "enum": ["fabric", "loom"]
+        },
+        "jsFold": {
+          "description": "With the 'loom' JavaScript renderer, fold subtrees of plain View and Text into one unit of work. On by default.",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "description": "First-screen snapshots: draw the last launch's first screen before JavaScript has loaded. Used through @react-native-loom/startup. Off by default.",
+          "type": "boolean"
+        },
+        "snapshotTrace": {
+          "description": "Log each step of a snapshot. Off by default.",
+          "type": "boolean"
+        },
+        "snapshotIgnoreSystemScheme": {
+          "description": "Use one snapshot for light and dark, for an app that draws its own theme. Off by default.",
+          "type": "boolean"
+        },
+        "transitions": {
+          "description": "Animate 'transition' styles. On by default.",
+          "type": "boolean"
+        },
+        "propCheck": {
+          "description": "In development, report style values the native side would drop or misread. Off by default.",
+          "type": "boolean"
+        },
+        "computeAhead": {
+          "description": "Compute the next commit while the last one is still being applied. On by default.",
+          "type": "boolean"
+        },
+        "earlyCreate": {
+          "description": "Create the views of a large mount before its layout has finished. On by default.",
+          "type": "boolean"
+        },
+        "deferHiddenViews": {
+          "description": "Create a view that first mounts with 'display: none' only when it is shown. Off by default.",
+          "type": "boolean"
+        },
+        "jankReporter": {
+          "description": "In development, log frames over jankBudgetMs. On by default.",
+          "type": "boolean"
+        },
+        "jankBudgetMs": {
+          "description": "How long a frame may take before it is reported. Defaults to 50.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "profileWorker": {
+          "description": "Record how long the renderer's worker takes. Off by default.",
+          "type": "boolean"
+        }
+      }
     },
     "icon": {
       "description": "One square PNG, recommended 1024x1024, relative to desktop/. Per-OS icon formats are generated from it. When this is unset the CLI uses its own placeholder, so every packaging format can be built.",

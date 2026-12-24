@@ -146,6 +146,14 @@ fn main() {
             &renderer.js_thread
         }
     );
+    println!(
+        "cargo:rustc-env=RN_GPUI_LOOM_BUILT={}",
+        if renderer.loom { "1" } else { "" }
+    );
+    println!(
+        "cargo:rustc-env=RN_GPUI_LOOM_SETTINGS_BUILT={}",
+        renderer.settings
+    );
     let react_native_dir = match &renderer.react_native_dir {
         Some(dir) if renderer.loom => {
             assert!(
@@ -648,6 +656,7 @@ fn main() {
 struct RendererSelection {
     loom: bool,
     js_thread: String,
+    settings: String,
     react_native_dir: Option<PathBuf>,
 }
 
@@ -667,6 +676,7 @@ impl RendererSelection {
         Self {
             loom: text("name").as_deref() == Some("loom"),
             js_thread: text("jsThread").unwrap_or_default(),
+            settings: text("settings").unwrap_or_default(),
             react_native_dir: text("reactNativeDir").map(PathBuf::from),
         }
     }

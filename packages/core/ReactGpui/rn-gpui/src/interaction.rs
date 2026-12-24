@@ -88,6 +88,7 @@ pub(crate) fn group_pressed(tag: i32) -> bool {
 
 /// The pointer is now over `chain`, the target and its ancestors.
 pub(crate) fn set_hover(chain: &[i32], cx: &mut App) {
+    crate::loom::hovered(chain.first().copied());
     set(Kind::Hover, chain, cx);
 }
 
@@ -110,6 +111,7 @@ pub(crate) fn end_press(cx: &mut App) {
 /// Forgets everything without repainting, for when the nodes are gone.
 pub(crate) fn clear() {
     STATE.take();
+    crate::loom::clear();
 }
 
 /// Works the groups out again for the tree as it is now, for a view that

@@ -18,15 +18,21 @@ const flowEnums = require(
   require.resolve('babel-plugin-transform-flow-enums', { paths: [presetDir] }),
 );
 
+// Loom's Babel plugin, for an app on that renderer which does not list it
+// itself (metro.config.js).
+const loomBabel = process.env.RN_GPUI_LOOM_BABEL
+  ? [process.env.RN_GPUI_LOOM_BABEL]
+  : [];
+
 module.exports = {
   ...upstream,
   transform: args =>
     upstream.transform({
       ...args,
-      plugins: [...(args.plugins ?? []), flowEnums],
+      plugins: [...loomBabel, ...(args.plugins ?? []), flowEnums],
     }),
   getCacheKey: () =>
-    `${upstream.getCacheKey?.() ?? ''}$${require('crypto')
+    `${upstream.getCacheKey?.() ?? ''}$${loomBabel.length}$${require('crypto')
       .createHash('sha1')
       .update(
         require('fs').readFileSync(

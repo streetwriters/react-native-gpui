@@ -328,13 +328,14 @@ export default {
     focusable: true,
     desktopDragRegion: true,
     group: true,
-    style: {
-      ...(iosConfig.validAttributes.style as object),
+    // Extended in place: Loom takes the shared converters only from React
+    // Native's own object.
+    style: Object.assign(iosConfig.validAttributes.style as object, {
       backgroundImage: { process: processBackgroundImageWithRepeat },
       experimental_backgroundImage: {
         process: processBackgroundImageWithRepeat,
       },
-    },
+    }),
     hoverStyle: { process: processStateStyle('hoverStyle') },
     activeStyle: { process: processStateStyle('activeStyle') },
     focusStyle: { process: processStateStyle('focusStyle') },

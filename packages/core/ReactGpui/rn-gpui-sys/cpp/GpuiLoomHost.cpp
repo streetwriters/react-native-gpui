@@ -7,13 +7,13 @@
 #include "react/coremodules/DeviceInfoModule.h"
 #include "rn-gpui-sys/src/lib.rs.h" // cxx bridge
 
+#include <folly/json.h>
 #include <folly/system/ThreadName.h>
 #include <glog/logging.h>
 #include <react/loom/Loom.h>
 #include <react/renderer/components/image/ImageProps.h>
 #include <react/renderer/components/image/ImageShadowNode.h>
 #include <react/renderer/components/image/ImageState.h>
-#include <react/renderer/components/iostextinput/TextInputProps.h>
 #include <react/renderer/components/scrollview/ScrollViewShadowNode.h>
 #include <react/renderer/components/scrollview/ScrollViewState.h>
 #include <react/renderer/components/text/BaseParagraphProps.h>
@@ -118,7 +118,7 @@ class TextPool {
     return *pool;
   }
 
-  void run(size_t count, const std::function<void(size_t)>& body) {
+  void run(size_t count, const LoomFunction<void(size_t)>& body) {
     std::lock_guard<std::mutex> serial(runMutex_);
     {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -162,7 +162,7 @@ class TextPool {
   void work() {
     for (;;) {
       size_t index;
-      const std::function<void(size_t)>* body;
+      const LoomFunction<void(size_t)>* body;
       {
         std::lock_guard<std::mutex> lock(mutex_);
         if (body_ == nullptr || next_ >= count_) {
@@ -187,7 +187,7 @@ class TextPool {
   std::mutex mutex_;
   std::condition_variable wake_;
   std::condition_variable done_;
-  const std::function<void(size_t)>* body_{nullptr};
+  const LoomFunction<void(size_t)>* body_{nullptr};
   size_t count_{0};
   size_t next_{0};
   size_t pending_{0};
@@ -216,29 +216,13 @@ GpuiLoomTextServices::GpuiLoomTextServices(
 TextAttributes GpuiLoomTextServices::parseTextAttributes(
     SurfaceId surfaceId,
     const std::string& componentName,
-    const folly::dynamic& props,
+    const LoomProps& props,
     const TextAttributes& inherited,
     ParagraphAttributes& outParagraphAttributes) {
   // The shadow tree takes the text scale from the layout context; here it is
   // the one input the attributes still lack.
   auto adjusted = inherited;
   adjusted.fontSizeMultiplier = DeviceInfoModule::fontScale();
-  if (componentNameByReactViewName(componentName) == "TextInput") {
-    // The input's font comes from its own props, as its shadow node reads them.
-    static const RawPropsParser parser = [] {
-      RawPropsParser prepared;
-      prepared.prepare<TextInputProps>();
-      return prepared;
-    }();
-    const PropsParserContext context{surfaceId, *contextContainer_};
-    RawProps rawProps{props};
-    rawProps.parse(parser);
-    const TextInputProps parsed{context, TextInputProps{}, rawProps};
-    adjusted.apply(
-        parsed.getEffectiveTextAttributes(adjusted.fontSizeMultiplier));
-    outParagraphAttributes = parsed.paragraphAttributes;
-    return adjusted;
-  }
   return LoomTextLayoutManagerServices::parseTextAttributes(
       surfaceId, componentName, props, adjusted, outParagraphAttributes);
 }
@@ -348,7 +332,7 @@ std::uint64_t GpuiLoomHost::pending() {
     return count;
   }
   // A read never blocks and finds nothing while a commit is being computed.
-  if (const auto runtime = loom::Runtime::from(*host->contextContainer_)) {
+  if (const auto runtime = loom::Renderer::from(*host->contextContainer_)) {
     runtime->forEachSurface([&](SurfaceId surfaceId) {
       if (!runtime->latest().surfaceSize(surfaceId)) {
         ++count;
@@ -409,7 +393,7 @@ LoomPlatformTraits GpuiLoomHost::traits() const {
   traits.insertsCarryInitialLayout = true;
   traits.removesSubtreeRootOnly = true;
   traits.parallelFor = [](size_t count,
-                          const std::function<void(size_t)>& body) {
+                          const LoomFunction<void(size_t)>& body) {
     TextPool::shared().run(count, body);
   };
   traits.setCurrentThreadName = [](const char* name) {
@@ -419,8 +403,8 @@ LoomPlatformTraits GpuiLoomHost::traits() const {
   return traits;
 }
 
-std::function<void(std::function<void()>)> GpuiLoomHost::uiExecutor() {
-  return [weak = weak_from_this()](std::function<void()> task) {
+LoomFunction<void(LoomFunction<void()>)> GpuiLoomHost::uiExecutor() {
+  return [weak = weak_from_this()](LoomFunction<void()> task) {
     pendingUiTasks_.fetch_add(1, std::memory_order_relaxed);
     postToLoomUI([weak, task = std::move(task)] {
       if (const auto self = weak.lock()) {
@@ -461,6 +445,19 @@ const GpuiLoomHost::ComponentInfo* GpuiLoomHost::componentInfo(
     return found->second.descriptor != nullptr ? &found->second : nullptr;
   }
   ComponentInfo info;
+  const auto& raw = gpuiExtensionHooks().rawComponents;
+  if (const auto hook = raw.find(name); hook != raw.end()) {
+    const auto& view = registry_->at("View");
+    info.descriptor = &view;
+    // The registry's key lives as long as the process.
+    info.name = hook->first.c_str();
+    info.opName = componentNameStr(info.name);
+    info.handle = view.getComponentHandle();
+    info.traits = view.getTraits();
+    info.kind = Kind::Raw;
+    info.rawHook = &hook->second;
+    return &components_.emplace(name, info).first->second;
+  }
   try {
     const auto& descriptor = registry_->at(name);
     info.descriptor = &descriptor;
@@ -709,10 +706,8 @@ void GpuiLoomHost::retire(Tag tag) {
   drop(tag);
 }
 
-void GpuiLoomHost::parseView(
-    const PropsParserContext& context,
-    Node& node,
-    const folly::dynamic& props) {
+void GpuiLoomHost::parseView(const PropsParserContext& context, Node& node) {
+  const auto& props = node.props;
   const bool wasSelectable = node.flags.selectable;
   node.deps.reset();
   node.flags = {};
@@ -725,17 +720,17 @@ void GpuiLoomHost::parseView(
   }
   switch (node.info->kind) {
     case Kind::Image: {
-      auto image = parseLoomImage(context, props);
+      auto image = parseLoomImage(context, props.toDynamic());
       node.ext->body = std::move(image.body);
       node.ext->sources = std::move(image.sources);
       node.ext->blurRadius = image.blurRadius;
       break;
     }
     case Kind::ScrollView:
-      node.ext->body = parseLoomScrollView(context, props);
+      node.ext->body = parseLoomScrollView(context, props.toDynamic());
       break;
     case Kind::TextInput: {
-      auto input = parseLoomTextInput(context, props);
+      auto input = parseLoomTextInput(context, props.toDynamic());
       node.ext->body = std::move(input.body);
       // An empty input has no fragment, so the placeholder and the caret would
       // not know the font and color the typed text will have.
@@ -747,15 +742,39 @@ void GpuiLoomHost::parseView(
       break;
     }
     case Kind::Modal: {
-      node.ext->visible = parseLoomModalVisible(props);
+      node.ext->visible = parseLoomModalVisible(props.toDynamic());
       JsonBody json;
       json.boolean("visible", node.ext->visible);
       node.ext->body = json.body();
       break;
     }
+    case Kind::Raw:
+      node.ext->body = folly::toJson((*node.info->rawHook)(props.toDynamic()));
+      // `body` is what lies between the braces.
+      node.ext->body = node.ext->body.substr(1, node.ext->body.size() - 2);
+      break;
     default:
       break;
   }
+}
+
+void GpuiLoomHost::drawParsed(
+    const std::shared_ptr<const Props>& props,
+    Node& node) {
+  const auto* view = dynamic_cast<const ViewProps*>(props.get());
+  if (view == nullptr) {
+    return;
+  }
+  ShadowView shadowView;
+  shadowView.props = props;
+  node.parsed = std::make_unique<ViewPropsFlat>(flattenView(shadowView));
+  node.deps = std::make_unique<LoomViewDeps>(LoomViewDeps{
+      .transform = view->transform,
+      .transformOrigin = view->transformOrigin,
+      .radii = view->borderRadii,
+      .widths = view->getBorderWidths(),
+      .radiiPercent = true,
+      .widthsDirectional = true});
 }
 
 void GpuiLoomHost::onCreate(
@@ -799,17 +818,23 @@ void GpuiLoomHost::onCreate(
     node.compat->props = operation.parsedProps != nullptr
         ? operation.parsedProps
         : info->descriptor->cloneProps(
-              context, nullptr, RawProps(operation.props));
-    if (hasPending) {
-      node.compat->state = pending.state;
-    }
+              context, nullptr, RawProps(operation.props.toDynamic()));
     node.compat->emitter = makeEmitter(node, tag);
   }
-  if (hasPending && pending.state) {
+  // The state the operation carries is the one the view starts with; one
+  // published since then is newer.
+  if (!pending.state) {
+    pending.state = operation.state;
+  }
+  if (node.compat) {
+    node.compat->state = pending.state;
+  }
+  if (pending.state) {
     mountingManager_->setComponentState(
         tag, info->name, info->handle, pending.state);
   }
-  parseView(context, node, operation.props);
+  node.props = operation.props;
+  parseView(context, node);
   if (hasPending) {
     if (pending.text) {
       node.text = std::move(pending.text);
@@ -839,9 +864,23 @@ void GpuiLoomHost::onUpdateProps(
     node->compat->props = operation.parsedProps != nullptr
         ? operation.parsedProps
         : node->info->descriptor->cloneProps(
-              context, nullptr, RawProps(operation.props));
+              context,
+              node->compat->props,
+              RawProps(operation.props.toDynamic()));
   }
-  parseView(context, *node, operation.props);
+  // A frame of a layout animation has its props parsed only, or names the
+  // opacity it hides a view with. The next commit goes on from React's own.
+  const bool animates = operation.parsedProps != nullptr &&
+      (operation.props.empty() ||
+       (operation.props.size() == 1 &&
+        operation.props.get(LoomKey::Opacity) != nullptr));
+  if (animates) {
+    drawParsed(operation.parsedProps, *node);
+  } else {
+    // A removed prop comes as a null; an animated style sends only its own.
+    node->props.merge(operation.props);
+    parseView(context, *node);
+  }
   markDirty(*node, operation.tag, 0);
 }
 
@@ -851,30 +890,6 @@ void GpuiLoomHost::applyBatch(SurfaceId surfaceId, LoomMountBatch batch) {
     return;
   }
   const PropsParserContext context{surfaceId, *contextContainer_};
-
-  // A tag deleted and created again in one batch: the old node goes first, and
-  // the delete that follows must leave the new one alone.
-  std::unordered_set<Tag> replaced;
-  if (batch.requiresTagReplacement) {
-    std::unordered_set<Tag> deleted;
-    for (const auto index :
-         batch.phaseOperationIndexes[LoomMountBatch::Deletes]) {
-      deleted.insert(
-          std::get<DirectDeleteOperation>(batch.operations[index]).tag);
-    }
-    for (const auto index :
-         batch.phaseOperationIndexes[LoomMountBatch::CreateAndProps]) {
-      if (const auto* created =
-              std::get_if<DirectCreateOperation>(&batch.operations[index])) {
-        if (deleted.count(created->tag) != 0) {
-          replaced.insert(created->tag);
-        }
-      }
-    }
-    for (const auto tag : replaced) {
-      retire(tag);
-    }
-  }
 
   const auto layout = [&](Tag tag,
                           Tag parent,
@@ -976,9 +991,7 @@ void GpuiLoomHost::applyBatch(SurfaceId surfaceId, LoomMountBatch batch) {
           operation.width,
           operation.height);
     } else if constexpr (std::is_same_v<Operation, DirectDeleteOperation>) {
-      if (replaced.count(operation.tag) == 0) {
-        retire(operation.tag);
-      }
+      retire(operation.tag);
     }
     // Overflow insets do not reach the Rust store.
   };
@@ -1089,7 +1102,6 @@ void GpuiLoomHost::flushLocked() {
 
   constexpr std::uint8_t kLayoutBits =
       kFrame | kInsets | kDisplay | kDirection | kQueued;
-  std::vector<Tag> reports;
   // The nodes that wait for their emitter stay queued, compacted to the front.
   size_t held = 0;
   for (size_t i = 0; i < dirtyTags_.size(); ++i) {
@@ -1113,7 +1125,7 @@ void GpuiLoomHost::flushLocked() {
       node->layoutBits |= kWaited;
       dirtyTags_[held++] = tag;
     } else {
-      flushNode(*node, tag, batchOf(node->surfaceId), reports);
+      flushNode(*node, tag, batchOf(node->surfaceId));
     }
   }
   dirtyTags_.resize(held);
@@ -1152,7 +1164,7 @@ void GpuiLoomHost::flushLocked() {
 
   for (const auto tag : updates) {
     if (auto* node = find(tag)) {
-      flushNode(*node, tag, batchOf(node->surfaceId), reports);
+      flushNode(*node, tag, batchOf(node->surfaceId));
     }
   }
 
@@ -1169,11 +1181,6 @@ void GpuiLoomHost::flushLocked() {
   batches_ = std::move(batches);
   updates_ = std::move(updates);
   insertLayouts_ = std::move(insertLayouts);
-  for (const auto tag : reports) {
-    if (auto* node = find(tag)) {
-      reportTextLayout(*node, tag);
-    }
-  }
 }
 
 // A host component is created with its event emitter, which needs the instance
@@ -1193,7 +1200,19 @@ std::string GpuiLoomHost::extensionJson(Node& node, Tag tag) {
     return (*node.info->hook)(node.info->name, lightView(node, tag));
   }
   auto& ext = *node.ext;
+  if (node.info->kind == Kind::Raw) {
+    return closeJson(
+        ext.body, node.direction == 2 ? "\"rightToLeft\":true" : "");
+  }
   std::string extra;
+  if (node.info->kind == Kind::Image && !ext.sources.empty()) {
+    const bool chosen =
+        ext.requested && ext.requested->type != ImageSource::Type::Invalid;
+    const auto& source = chosen ? *ext.requested : ext.sources.front();
+    JsonBody image;
+    image.string("uri", imageRequestUri(source.uri, source.headers));
+    extra = image.body();
+  }
   if (node.info->kind == Kind::ScrollView && ext.hasScrollState) {
     JsonBody state;
     state.number("contentWidth", ext.content[0]);
@@ -1254,11 +1273,7 @@ void GpuiLoomHost::buildViewOp(Node& node, std::uint8_t dirty, MountOp& op) {
   }
 }
 
-void GpuiLoomHost::flushNode(
-    Node& node,
-    Tag tag,
-    MountBatch& batch,
-    std::vector<Tag>& reports) {
+void GpuiLoomHost::flushNode(Node& node, Tag tag, MountBatch& batch) {
   const bool create = !node.created;
   const bool frameChanged = (node.dirty & kFrame) != 0;
   const auto dirty = node.dirty;
@@ -1282,6 +1297,8 @@ void GpuiLoomHost::flushNode(
   // `ext->body`), its state, and for a component with an extractor the frame.
   const bool extChanged = create || node.parsed != nullptr ||
       (dirty & kState) != 0 ||
+      (kind == Kind::Image && frameChanged && node.ext->sources.size() > 1) ||
+      (kind == Kind::Raw && (dirty & kDirection) != 0) ||
       (kind == Kind::Compat &&
        ((dirty & kFrame) != 0 || node.compat->props != node.compat->sentProps ||
         node.compat->state != node.compat->sentState));
@@ -1309,14 +1326,12 @@ void GpuiLoomHost::flushNode(
   }
 
   if (kind == Kind::Paragraph) {
-    if (node.flags.onTextLayout) {
-      reports.push_back(tag);
-    }
     if (create || (dirty & kText) != 0) {
       op.has_paragraph = true;
       if (node.text && node.text->string) {
         op.paragraph = flattenParagraphText(
             *node.text->string, node.text->attributes, node.flags.selectable);
+        nameNestedText(op.paragraph, *node.text->string, tag);
       } else {
         op.paragraph.selectable = node.flags.selectable;
       }
@@ -1325,9 +1340,7 @@ void GpuiLoomHost::flushNode(
             reinterpret_cast<std::uintptr_t>(node.text->prepared.get()));
         op.paragraph.prepared_width = node.text->preparedWidth;
       }
-      if (!node.flags.onTextLayout) {
-        node.text.reset();
-      }
+      node.text.reset();
     } else if ((dirty & kSelectable) != 0) {
       op.layout_patch |= 16;
       op.paragraph.selectable = node.flags.selectable;
@@ -1396,31 +1409,6 @@ void GpuiLoomHost::flushNode(
   }
 }
 
-// Fabric's paragraph reports its wrapped lines after each layout.
-void GpuiLoomHost::reportTextLayout(Node& node, Tag tag) {
-  if (!node.text || !node.text->string) {
-    return;
-  }
-  auto& text = *node.text;
-  const Size size{node.frame[2], node.frame[3]};
-  if (text.reportedString == text.string && text.reportedSize == size) {
-    return;
-  }
-  text.reportedString = text.string;
-  text.reportedSize = size;
-  folly::dynamic lines = folly::dynamic::array();
-  for (const auto& line : text_.layoutManager()->measureLines(
-           AttributedStringBox{*text.string}, text.attributes, size)) {
-    lines.push_back(folly::dynamic::object("text", line.text)(
-        "x", line.frame.origin.x)("y", line.frame.origin.y)(
-        "width", line.frame.size.width)("height", line.frame.size.height)(
-        "descender", line.descender)("capHeight", line.capHeight)(
-        "ascender", line.ascender)("xHeight", line.xHeight));
-  }
-  dispatchTargetEvent(
-      tag, "topTextLayout", folly::dynamic::object("lines", std::move(lines)));
-}
-
 void GpuiLoomHost::scheduleFlush() {
   if (flushScheduled_) {
     return;
@@ -1448,9 +1436,66 @@ void GpuiLoomHost::failSurface(SurfaceId surfaceId, const std::string& reason) {
   LOG(ERROR) << "Loom stopped surface " << surfaceId << ": " << reason;
 }
 
-void GpuiLoomHost::updateViewProps(Tag tag, const folly::dynamic& props) {
-  LoomBinding::recordNativeProps(tag, props);
-  mountingManager_->synchronouslyUpdateViewOnUIThread(tag, props);
+namespace {
+// The props the Rust store takes on their own, without rebuilding the view.
+bool isDirectPaint(const LoomPropEntry& entry) {
+  switch (entry.key) {
+    case LoomKey::Opacity:
+      return entry.value.isNumber();
+    case LoomKey::Transform:
+      return entry.value.isTransform() || entry.value.isArray();
+    case LoomKey::BackgroundColor:
+    case LoomKey::Color:
+      return entry.value.isNumber();
+    default:
+      return false;
+  }
+}
+} // namespace
+
+bool GpuiLoomHost::applyViewProps(Tag tag, const LoomProps& props) {
+  auto* node = find(tag);
+  if (node == nullptr) {
+    return false;
+  }
+  node->props.merge(props);
+  if (node->created && node->parsed == nullptr &&
+      std::all_of(props.begin(), props.end(), isDirectPaint)) {
+    // The transform is resolved again when the view's frame changes.
+    if (const auto* transform = props.get(LoomKey::Transform)) {
+      const PropsParserContext context{node->surfaceId, *contextContainer_};
+      setLoomTransform(context, *transform, node->deps);
+    }
+    mountingManager_->synchronouslyUpdateViewOnUIThread(tag, props.toDynamic());
+    return false;
+  }
+  const PropsParserContext context{node->surfaceId, *contextContainer_};
+  if (node->compat) {
+    node->compat->props = node->info->descriptor->cloneProps(
+        context, node->compat->props, RawProps(props.toDynamic()));
+  }
+  parseView(context, *node);
+  markDirty(*node, tag, 0);
+  return true;
+}
+
+void GpuiLoomHost::updateViewProps(Tag tag, const LoomProps& props) {
+  updateViewPropsBatch({{tag, props}});
+}
+
+void GpuiLoomHost::updateViewPropsBatch(
+    const std::vector<std::pair<Tag, LoomProps>>& updates) {
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (!ensureScheduler()) {
+    return;
+  }
+  bool flush = false;
+  for (const auto& [tag, props] : updates) {
+    flush = applyViewProps(tag, props) || flush;
+  }
+  if (flush) {
+    flushLocked();
+  }
 }
 
 std::optional<GpuiMountingManager::AnimatedGeometry>
@@ -1611,6 +1656,24 @@ void GpuiLoomHost::dispatchEvent(
   }
 }
 
+void GpuiLoomHost::dispatchPayload(
+    SurfaceId surfaceId,
+    Tag tag,
+    const std::string& eventName,
+    SharedEventPayload payload,
+    RawEvent::Category category,
+    bool unique) {
+  std::shared_ptr<LoomEventManager> manager;
+  {
+    std::lock_guard<std::mutex> events(eventMutex_);
+    manager = eventManager_;
+  }
+  if (manager) {
+    manager->dispatchPayload(
+        surfaceId, tag, eventName, std::move(payload), category, unique);
+  }
+}
+
 // An event from the GPUI side goes the way Loom's own events do, to the target
 // registered for the tag.
 void GpuiLoomHost::dispatchTargetEvent(
@@ -1768,10 +1831,6 @@ void GpuiLoomHost::updateTextState(const LoomTextStateUpdate& update) {
   if (kind != Kind::Paragraph && kind != Kind::TextInput) {
     return;
   }
-  if (node->text) {
-    text->reportedString = std::move(node->text->reportedString);
-    text->reportedSize = node->text->reportedSize;
-  }
   node->text = std::move(text);
   markDirty(*node, update.tag, kText);
   scheduleFlush();
@@ -1780,7 +1839,7 @@ void GpuiLoomHost::updateTextState(const LoomTextStateUpdate& update) {
 void GpuiLoomHost::updateScrollContentBounds(
     SurfaceId /*surfaceId*/,
     Tag tag,
-    const folly::dynamic& props,
+    const LoomProps& props,
     const Rect& bounds) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
   std::array<float, 2> offset{};
@@ -1794,17 +1853,14 @@ void GpuiLoomHost::updateScrollContentBounds(
   }
   if (live) {
     offset = {live->first, live->second};
-  } else if (props.isObject() && props.count("contentOffset") != 0) {
-    const auto& requested = props["contentOffset"];
-    if (requested.isObject()) {
-      const auto* x = requested.get_ptr("x");
-      const auto* y = requested.get_ptr("y");
-      if (x != nullptr && x->isNumber()) {
-        offset[0] = static_cast<float>(x->asDouble());
-      }
-      if (y != nullptr && y->isNumber()) {
-        offset[1] = static_cast<float>(y->asDouble());
-      }
+  } else if (const auto* requested = props.get("contentOffset")) {
+    const auto* x = requested->get("x");
+    const auto* y = requested->get("y");
+    if (x != nullptr && x->isNumber()) {
+      offset[0] = static_cast<float>(x->asDouble());
+    }
+    if (y != nullptr && y->isNumber()) {
+      offset[1] = static_cast<float>(y->asDouble());
     }
   }
   const auto content =
@@ -1916,7 +1972,7 @@ bool GpuiLoomHost::writeMeasuredSize(
   if (host == nullptr) {
     return false;
   }
-  const auto runtime = loom::Runtime::from(*host->contextContainer_);
+  const auto runtime = loom::Renderer::from(*host->contextContainer_);
   if (!runtime) {
     return false;
   }
@@ -1953,7 +2009,7 @@ void AnimationFrameSource::tick() const {
 }
 
 void GpuiLoomHost::installSizeHints() {
-  const auto runtime = loom::Runtime::from(*contextContainer_);
+  const auto runtime = loom::Renderer::from(*contextContainer_);
   if (!runtime) {
     return;
   }
@@ -1984,7 +2040,7 @@ void GpuiLoomHost::installSizeHints() {
 }
 
 std::optional<Size> GpuiLoomHost::surfaceContentSize(SurfaceId surfaceId) {
-  const auto runtime = loom::Runtime::from(*contextContainer_);
+  const auto runtime = loom::Renderer::from(*contextContainer_);
   if (!runtime) {
     return std::nullopt;
   }

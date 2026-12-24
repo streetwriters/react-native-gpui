@@ -361,6 +361,29 @@ impl ViewStore {
         cx.notify();
     }
 
+    /// A view's decoration came, changed or went: it paints again, and counts as
+    /// a group of its own for the scroll containers around it.
+    pub(crate) fn decoration_changed(&mut self, tag: i32, cx: &mut Context<Self>) {
+        let Some(node) = self.nodes.get(&tag).cloned() else {
+            return;
+        };
+        let delta = node.update(cx, |node, cx| {
+            cx.notify();
+            node.sync_effect_group()
+        });
+        let (counted, surface_id, parent) = {
+            let node = node.read(cx);
+            (
+                node.native_surface_counted,
+                node.surface_id,
+                node.parent_tag_cached(),
+            )
+        };
+        if counted && delta != 0 {
+            self.carry_native_surface_delta(surface_id, parent, 0, delta, cx);
+        }
+    }
+
     /// Redraws the surfaces of a window whose layout changed outside React.
     pub fn notify_window_roots(&mut self, window: AnyWindowHandle, cx: &mut Context<Self>) {
         for surface_id in self.surfaces_in_window(window) {
@@ -3167,7 +3190,8 @@ impl SurfaceRootView {
 }
 
 impl Render for SurfaceRootView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let layers = crate::extensions::surface_layers(self.surface_id, window, cx);
         if self.kind == SurfaceKind::Embedded {
             return div()
                 .size_full()
@@ -3175,6 +3199,7 @@ impl Render for SurfaceRootView {
                 .capture_any_mouse_down(|_, _, _| crate::events::begin_press())
                 .capture_any_mouse_up(|_, _, _| crate::events::begin_press_dispatch())
                 .children(self.children.iter().map(|(_, child)| child.clone()))
+                .children(layers)
                 .into_any_element();
         }
         let has_fabric_native_view = self.has_native_surface();
@@ -3257,7 +3282,8 @@ impl Render for SurfaceRootView {
             })
             .child(crate::events::outside_window_pointer())
             .children(self.app_content.clone())
-            .children(self.children.iter().map(|(_, child)| child.clone()));
+            .children(self.children.iter().map(|(_, child)| child.clone()))
+            .children(layers);
         #[cfg(all(target_os = "macos", feature = "visual-capture"))]
         if let Some(native_view_probe) = &self.native_view_probe {
             root = root.child(native_view_probe.clone());
@@ -3282,7 +3308,7 @@ impl Render for SurfaceRootView {
         if let Some(monitor) = self.perf_monitor.clone() {
             root = root.child(monitor);
         }
-        if _window.is_a11y_active() {
+        if window.is_a11y_active() {
             if let Some(announcement) = crate::accessibility::current_announcement() {
                 root = root.child(crate::accessibility::announcement_element(announcement));
             }
@@ -3304,7 +3330,7 @@ impl Render for SurfaceRootView {
             .capture_any_mouse_down(cx.listener(|_this, _event, _window, cx| {
                 let _ = crate::desktop::gpui_menu::MenuPopup::dismiss(cx);
             }))
-            .child(Self::zoomed(root, self.surface_id, _window));
+            .child(Self::zoomed(root, self.surface_id, window));
         // The root carries the app key context, so a shortcut with no scope can
         // match with nothing focused: GPUI evaluates a context predicate against
         // the focus path's contexts, and an empty stack matches nothing at all —
@@ -3324,7 +3350,7 @@ impl Render for SurfaceRootView {
             .flex_col()
             .relative()
             .key_context(app_context);
-        if let Some(tooltip) = crate::tooltip::drawn_element(_window) {
+        if let Some(tooltip) = crate::tooltip::drawn_element(window) {
             window_root = window_root.child(tooltip);
         }
         window_root = match (

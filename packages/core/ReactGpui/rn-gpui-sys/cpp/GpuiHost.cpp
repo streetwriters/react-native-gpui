@@ -1,4 +1,5 @@
 #include "GpuiHost.h"
+#include <ReactCommon/CxxTurboModuleUtils.h>
 #include <react/runtime/GpuiDebug.h>
 
 #include <jsi/instrumentation.h>
@@ -8,6 +9,7 @@
 #include "GpuiJsEngine.h"
 #include "GpuiLogBoxSurfaceDelegate.h"
 #include "GpuiLoomHost.h"
+#include "GpuiLoomPlatform.h"
 #include "GpuiMainMessageQueue.h"
 #include "GpuiModules.h"
 #include "GpuiMountingManager.h"
@@ -83,6 +85,8 @@ void setLoomSurfaceConstraints(
     const facebook::react::LayoutConstraints& constraints,
     float scale) {
   host.setPointScaleFactor(scale);
+  facebook::react::LoomBinding::setFontSizeMultiplier(
+      facebook::react::DeviceInfoModule::fontScale());
   facebook::react::LoomBinding::setSurfaceConstraints(
       surfaceId,
       constraints.minimumSize.width,
@@ -439,6 +443,11 @@ TurboModuleProviders gpui_turbo_module_providers() {
                 GpuiAccessibilityInfoModule>::kModuleName) {
           return std::make_shared<GpuiAccessibilityInfoModule>(jsInvoker);
         }
+        // The modules C++ libraries registered with React Native itself.
+        const auto& exported = globalExportedCxxTurboModuleMap();
+        if (const auto found = exported.find(name); found != exported.end()) {
+          return found->second(jsInvoker);
+        }
         return nullptr;
       }};
 }
@@ -574,6 +583,7 @@ GpuiHost::GpuiHost(
         }
       });
   loomHost_->connect();
+  installLoomPlatform();
   LoomHost::registerIn(*contextContainer, loomHost_);
   loomHost_->installSizeHints();
   mountingManager_->setInstanceHook([this](bool up) {
@@ -875,6 +885,13 @@ void GpuiHost::start_surface_with_props(
   }
 #if LOOM_RENDERER
   setLoomSurfaceConstraints(*loomHost_, id, constraints, scale);
+  if (id == kAppSurfaceId) {
+    loomSurfaceStarting(w, h, context.fontSizeMultiplier);
+    reactHost_->runOnScheduler([id, appKey = std::string(module)](
+                                   Scheduler& scheduler) {
+      LoomBinding::startSnapshotReplay(*scheduler.getUIManager(), id, appKey);
+    });
+  }
 #endif
   reactHost_->startSurface(
       id, std::string(module), initialProps, constraints, context);
@@ -1094,6 +1111,12 @@ void GpuiHost::emit_accessibility_setting_event(
 extern "C" void rn_gpui_accessibility_setting_changed(
     const char* eventName,
     bool enabled) {
+#if LOOM_RENDERER
+  if (eventName != nullptr &&
+      std::string_view(eventName) == "reduceMotionChanged") {
+    loomReduceMotionChanged(enabled);
+  }
+#endif
   auto* host = activeGpuiHost.load(std::memory_order_acquire);
   if (host != nullptr && eventName != nullptr) {
     host->emit_accessibility_setting_event(eventName, enabled);
@@ -1300,7 +1323,10 @@ void GpuiHost::on_frame(double eventTimestampMs) const {
 #if LOOM_RENDERER
   // Animation props collected since the last frame reach the screen with it.
   loomHost_->animationFrameSource()->tick();
-  GpuiLoomHost::runOnUIThread([] { LoomBinding::flushAnimationFrames(); });
+  GpuiLoomHost::runOnUIThread([] {
+    loomPlatformFrame();
+    LoomBinding::flushAnimationFrames();
+  });
 #endif
   on_render();
   if (const auto& frame = rngpui::gpuiModuleHooks().frame) {

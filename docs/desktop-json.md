@@ -130,6 +130,28 @@ Where JavaScript runs with the Loom renderer: `"background"` on its own thread (
 
 ---
 
+### `loom`
+
+Loom's own settings. It is an error with Fabric. They are fixed when the app is built, and `RN_GPUI_LOOM_SETTINGS="snapshot=1,transitions=0"` adds to them for one run.
+
+| Key                          | Default  | What it does                                                                                                                  |
+| ---------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `jsRenderer`                 | `"loom"` | The JavaScript that runs React: Loom's own, or `"fabric"` for React Native's. The `@react-native-loom` packages need `"loom"` |
+| `jsFold`                     | `true`   | Folds subtrees of plain `View` and `Text` into one unit of work                                                               |
+| `snapshot`                   | `false`  | Draws the last launch's first screen before JavaScript has loaded, with `@react-native-loom/startup`                          |
+| `snapshotIgnoreSystemScheme` | `false`  | Uses one snapshot for light and dark                                                                                          |
+| `snapshotTrace`              | `false`  | Logs each step of a snapshot                                                                                                  |
+| `transitions`                | `true`   | Animates `transition` styles                                                                                                  |
+| `computeAhead`               | `true`   | Computes the next commit while the last one is still being applied                                                            |
+| `earlyCreate`                | `true`   | Creates the views of a large mount before its layout has finished                                                             |
+| `deferHiddenViews`           | `false`  | Creates a view that first mounts with `display: 'none'` only when it is shown                                                 |
+| `propCheck`                  | `false`  | In development, reports style values the native side would drop or misread                                                    |
+| `jankReporter`               | `true`   | In development, logs frames that take longer than `jankBudgetMs`                                                              |
+| `jankBudgetMs`               | `50`     | How long a frame may take before it is logged                                                                                 |
+| `profileWorker`              | `false`  | Records how long the renderer's worker takes                                                                                  |
+
+---
+
 ### `accessory`
 
 Whether the app runs with no Dock icon (macOS), as a launcher does. Only an accessory app's windows can show over another app's full-screen Space. Defaults to `false`.

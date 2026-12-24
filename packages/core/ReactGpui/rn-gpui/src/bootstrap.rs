@@ -1546,6 +1546,13 @@ pub fn run_with(mut config: DesktopAppConfig) {
 
         // Both must exist before the main window opens: the registry adopts it
         // below, and the close hook reads the policy while the window is live.
+        // Scroll views draw their own bars.
+        if !cx.has_global::<gpui::ScrollbarSettings>() {
+            cx.set_global(gpui::ScrollbarSettings {
+                enabled: false,
+                ..Default::default()
+            });
+        }
         cx.set_global(crate::desktop::windows::DesktopWindowsGlobal(
             crate::desktop::windows::DesktopWindows::new(),
         ));
@@ -1683,6 +1690,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
         crate::desktop::memory_pressure::start(host.clone());
         #[cfg(not(target_os = "macos"))]
         crate::accessibility::install_announcer();
+        crate::loom::configure(&app_id, &bundle);
         startup_trace("bundle load start");
         if !host.load_script(&bundle, &source_url) {
             crate::report::startup_failed(&format!("{bundle} could not be loaded."));

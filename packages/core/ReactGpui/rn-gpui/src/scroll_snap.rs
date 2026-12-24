@@ -15,6 +15,10 @@ pub struct SnapSpec {
     pub paging: bool,
     pub interval: f32,
     pub offsets: Vec<f32>,
+    /// Whether to rest on the scroll view's children, whose places along the
+    /// axis core puts in `items`.
+    pub to_items: bool,
+    pub items: Vec<(f32, f32)>,
     pub start: bool,
     pub end: bool,
     pub alignment: SnapAlignment,
@@ -41,7 +45,8 @@ impl SnapSpec {
                     .collect()
             })
             .unwrap_or_default();
-        if !paging && interval <= 0.0 && offsets.is_empty() {
+        let to_items = flag("snapToItems", false);
+        if !paging && interval <= 0.0 && offsets.is_empty() && !to_items {
             return None;
         }
         let alignment = match props.get("snapToAlignment").and_then(Value::as_str) {
@@ -53,6 +58,8 @@ impl SnapSpec {
             paging,
             interval,
             offsets,
+            to_items,
+            items: Vec::new(),
             start: flag("snapToStart", true),
             end: flag("snapToEnd", true),
             alignment,
@@ -83,6 +90,7 @@ impl SnapSpec {
             }
         }
         stops.extend(self.offsets.iter().map(|offset| align(*offset, 0.0)));
+        stops.extend(self.items.iter().map(|(start, size)| align(*start, *size)));
         if self.start {
             stops.push(0.0);
         }

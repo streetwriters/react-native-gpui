@@ -39,6 +39,8 @@ describe('rendererConfig', () => {
     expect(rendererConfig(root, { env: {}, platform: 'darwin' })).toEqual({
       renderer: 'loom',
       jsThread: 'main',
+      jsRenderer: 'loom',
+      settings: 'jsRenderer=1',
     });
     expect(rendererConfig(root, { env: {}, platform: 'linux' }).jsThread).toBe(
       'background',
@@ -54,6 +56,22 @@ describe('rendererConfig', () => {
   test('loom defaults to a background JS thread', () => {
     const root = project({ 'desktop.json': { renderer: 'loom' } });
     expect(rendererConfig(root, { env: {} }).jsThread).toBe('background');
+  });
+
+  test('turns the loom settings into what the native host reads', () => {
+    const settings = loom =>
+      rendererConfig(project({ 'desktop.json': { renderer: 'loom', loom } }), {
+        env: {},
+      }).settings;
+    expect(
+      settings({ jsRenderer: 'fabric', snapshot: true, jankBudgetMs: 16 }),
+    ).toBe('jsRenderer=0,snapshot=1,jankBudgetMs=16');
+    expect(() => settings({ worker: true })).toThrow(
+      /loom.worker is not a setting/,
+    );
+    expect(() => settings({ snapshot: 'yes' })).toThrow(
+      /loom.snapshot must be a boolean/,
+    );
   });
 
   test('refuses a JS thread without loom and unknown values', () => {

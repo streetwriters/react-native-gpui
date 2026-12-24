@@ -116,7 +116,7 @@ fn try_update(change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {
     std::fs::write(&path, settings.to_json())
 }
 
-fn locale() -> String {
+pub(crate) fn locale() -> String {
     sys_locale::get_locale().unwrap_or_else(|| "en-US".to_string())
 }
 

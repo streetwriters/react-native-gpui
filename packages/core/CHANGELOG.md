@@ -10,7 +10,15 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - `StatusBar.getVerticalBarEdgeIOS()` returns `null`.
 - Breaking: `TextInput` no longer reads `blurOnSubmit` (use `submitBehavior`), and `Button` no longer takes `hasTVPreferredFocus`, as in React Native.
 - Libraries that import `@react-native/assets-registry`, which React Native 0.89 no longer publishes, bundle for desktop: the import resolves to React Native's own registry.
-- The Loom renderer is pinned to 0.89.0-rc.4.
+- The Loom renderer is pinned to 0.89.0-rc.4 from its new home, [streetwriters/Loom](https://github.com/streetwriters/Loom), and builds again on React Native 0.89.
+- A Loom app runs React with Loom's own JavaScript renderer, JSX runtime and Babel plugin, so signals, native values and the other APIs of `react-native-loom` work. `loom.jsRenderer: "fabric"` in `desktop.json` goes back to React Native's.
+- Loom's native values follow the desktop: hover, press and focus states, media queries, scroll offsets, pans, pinches, the pointer, springs and the frame clock.
+- The packages `@react-native-loom/paint`, `transitions`, `list` and `motion` work with their adapters from react-native-gpui-modules, and `@react-native-loom/startup` by itself. An app names them in its `peerDependencies`, and core links the copies of its pinned Loom.
+- `loom` in `desktop.json` sets Loom's own settings. `RN_GPUI_LOOM_SETTINGS` adds to them for one run.
+- Loom's copy of React Native goes to the app's `node_modules/.loom` instead of the shared cache.
+- Modules can draw around the content of any view and take over a press on it (`register_view_decorator`), draw a view away from its layout (`place_view`), keep a removed view on screen (`hold_view`, `register_surface_layer`), follow and move scroll views (`register_scroll_observer`, `scroll_view`) and give a component name of a Loom package a host (`registerRawComponent`).
+- GPUI is updated: an effect group can warp what it draws or fill its shape with a gradient of any number of stops.
+- C++ TurboModules registered with React Native's own `registerCxxModuleToGlobalModuleMap` are found.
 - On Windows, a library with long file names builds when the project's own path is long as well. The compiler stopped with `Cannot open compiler generated file`.
 - A controlled `TextInput` shows the value JavaScript answers an edit with (upper case, a formatted number, a cleared message) instead of keeping what was typed: the edit count React Native uses to match an answer to its edit was not sent back. The caret keeps its distance from the end of the text, the text scrolls and measures itself again, and a value that arrives during a text composition waits until the composition ends.
 - Setting a `TextInput` to a text with wider characters while its caret was inside the old one no longer ends the app with `byte index is not a char boundary`.

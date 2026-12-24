@@ -314,7 +314,7 @@ std::string filterJson(const std::vector<FilterFunction>& filter) {
   return folly::toJson(functions);
 }
 
-static ViewPropsFlat flattenView(const ShadowView& shadowView) {
+ViewPropsFlat flattenView(const ShadowView& shadowView) {
   ViewPropsFlat out{};
   // Non-view components must remain opaque; a value-initialized flat struct
   // otherwise silently turns an unrecognized props type fully transparent.
@@ -555,6 +555,19 @@ ParagraphFlat flattenParagraphText(
   return out;
 }
 
+void nameNestedText(
+    ParagraphFlat& paragraph,
+    const AttributedString& attributedString,
+    Tag tag) {
+  size_t index = 0;
+  for (const auto& fragment : attributedString.getFragments()) {
+    if (fragment.parentShadowView.tag != tag) {
+      paragraph.fragments[index].nested_tag = fragment.parentShadowView.tag;
+    }
+    ++index;
+  }
+}
+
 static ParagraphFlat flattenParagraph(const ShadowView& shadowView) {
   auto state = std::dynamic_pointer_cast<const ConcreteState<ParagraphState>>(
       shadowView.state);
@@ -568,13 +581,7 @@ static ParagraphFlat flattenParagraph(const ShadowView& shadowView) {
       data.attributedString,
       data.paragraphAttributes,
       paragraphProps && paragraphProps->isSelectable);
-  size_t index = 0;
-  for (const auto& fragment : data.attributedString.getFragments()) {
-    if (fragment.parentShadowView.tag != shadowView.tag) {
-      out.fragments[index].nested_tag = fragment.parentShadowView.tag;
-    }
-    ++index;
-  }
+  nameNestedText(out, data.attributedString, shadowView.tag);
   return out;
 }
 

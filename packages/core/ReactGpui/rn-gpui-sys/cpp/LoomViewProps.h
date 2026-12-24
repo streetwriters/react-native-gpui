@@ -1,4 +1,4 @@
-// Loom's raw view props turned into the flat props the Rust renderer reads,
+// Loom's typed view props turned into the flat props the Rust renderer reads,
 // without a Fabric `Props` object: the parser visits only the keys a node has
 // and converts each value with React Native's own conversions.
 #pragma once
@@ -7,12 +7,12 @@
 
 #include "rn-gpui-sys/src/lib.rs.h" // cxx bridge
 
-#include <folly/dynamic.h>
 #include <react/renderer/components/view/primitives.h>
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/renderer/graphics/Size.h>
 #include <react/renderer/graphics/Transform.h>
 #include <react/renderer/graphics/ValueUnit.h>
+#include <react/renderer/loom/props/LoomProps.h>
 
 #include <cstdint>
 #include <memory>
@@ -33,8 +33,6 @@ struct LoomViewDeps {
 struct LoomViewFlags {
   /// `Text.selectable`.
   bool selectable{false};
-  /// A text node reports its wrapped lines.
-  bool onTextLayout{false};
 };
 
 /// The groups of `ViewPropsFlat` that `resolveLoomViewLayout` rewrites.
@@ -52,9 +50,15 @@ void initLoomView(ViewPropsFlat& view);
 /// Fills `view` from every key of `props` (the node's whole prop set).
 void parseLoomViewProps(
     const facebook::react::PropsParserContext& context,
-    const folly::dynamic& props,
+    const facebook::react::LoomProps& props,
     ViewPropsFlat& view,
     LoomViewFlags& flags,
+    std::unique_ptr<LoomViewDeps>& deps);
+
+/// Replaces the transform `resolveLoomViewLayout` resolves.
+void setLoomTransform(
+    const facebook::react::PropsParserContext& context,
+    const facebook::react::LoomValue& value,
     std::unique_ptr<LoomViewDeps>& deps);
 
 /// Writes what depends on layout into `view`: the groups in `mask` that `deps`

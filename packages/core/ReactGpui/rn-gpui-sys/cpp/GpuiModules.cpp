@@ -28,6 +28,12 @@ void registerComponentProps(
   gpuiExtensionHooks().componentProps[componentName] = std::move(fn);
 }
 
+void registerRawComponent(
+    const std::string& componentName,
+    extension::RawComponentPropsFn fn) {
+  gpuiExtensionHooks().rawComponents[componentName] = std::move(fn);
+}
+
 void registerMountObserver(extension::MountObserver observer) {
   gpuiExtensionHooks().mountObservers.push_back(std::move(observer));
 }

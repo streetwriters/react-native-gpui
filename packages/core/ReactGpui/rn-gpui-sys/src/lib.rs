@@ -614,6 +614,40 @@ pub mod ffi {
         fn rn_gpui_startup_signpost(stage: &str, elapsed_ms: u64);
     }
 
+    // SAFETY: the signatures match the declarations in `GpuiLoomPlatform.h`.
+    unsafe extern "C++" {
+        include!("GpuiLoomPlatform.h");
+
+        fn rn_gpui_loom_configure(
+            settings: &str,
+            snapshot_directory: &str,
+            app_id: &str,
+            bundle_stamp: &str,
+            locale: &str,
+        );
+        fn rn_gpui_loom_any_source(kind: u32) -> bool;
+        fn rn_gpui_loom_has_source(tag: i32, kind: u32) -> bool;
+        fn rn_gpui_loom_state(tag: i32, kind: u32, on: bool);
+        fn rn_gpui_loom_scrolled(tag: i32, x: f32, y: f32);
+        fn rn_gpui_loom_panned(
+            tag: i32,
+            x: f32,
+            y: f32,
+            active: bool,
+            velocity_x: f32,
+            velocity_y: f32,
+        );
+        fn rn_gpui_loom_gestured(
+            tag: i32,
+            scale: f32,
+            focal_x: f32,
+            focal_y: f32,
+            pressed: bool,
+            fingers: i32,
+        );
+        fn rn_gpui_loom_pointed(tag: i32, x: f32, y: f32, inside: bool);
+    }
+
     // SAFETY: the signatures match the declarations in `GpuiHost.h`.
     unsafe extern "C++" {
         include!("GpuiHost.h");
@@ -738,6 +772,13 @@ pub use ffi::{
 /// Where JavaScript runs with the Loom renderer: the `jsThread` autolink
 /// recorded, fixed when the app is built.
 pub const JS_THREAD: &str = env!("RN_GPUI_JS_THREAD_BUILT");
+
+/// Whether the native runtime was built with the Loom renderer.
+pub const LOOM: bool = !env!("RN_GPUI_LOOM_BUILT").is_empty();
+
+/// The `loom` settings of `desktop/desktop.json`, as `name=value` pairs
+/// separated by commas.
+pub const LOOM_SETTINGS: &str = env!("RN_GPUI_LOOM_SETTINGS_BUILT");
 
 pub type MountHandler = Box<dyn Fn(ffi::MountBatch) + Send + Sync>;
 pub type MeasureHandler =

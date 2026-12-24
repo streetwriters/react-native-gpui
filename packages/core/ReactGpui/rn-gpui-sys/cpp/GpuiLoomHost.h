@@ -2,8 +2,9 @@
 // straight into the mount ops the Rust node store applies, and answers Loom's
 // live queries. Compiled only with LOOM_RENDERER.
 //
-// A view or a paragraph is a node of a few words: Loom's raw props become the
-// flat view props when the node is created or updated, and are not kept. Any
+// A view or a paragraph is a node of a few words: Loom's typed props become the
+// flat view props when the node is created or updated. The node keeps only a
+// reference to the list Loom holds, for a prop written outside a batch. Any
 // other component keeps React Native's typed props, state and event emitter,
 // because the code that reads them (host components, the per-component prop
 // extractors) is written against those types.
@@ -69,7 +70,7 @@ class GpuiLoomTextServices final
   facebook::react::TextAttributes parseTextAttributes(
       facebook::react::SurfaceId surfaceId,
       const std::string& componentName,
-      const folly::dynamic& props,
+      const facebook::react::LoomProps& props,
       const facebook::react::TextAttributes& inherited,
       facebook::react::ParagraphAttributes& outParagraphAttributes) override;
 
@@ -117,14 +118,20 @@ class GpuiLoomHost final : public LoomHost,
       JsAccess jsAccess);
 
   facebook::react::LoomPlatformTraits traits() const override;
-  std::function<void(std::function<void()>)> uiExecutor() override;
+  facebook::react::LoomFunction<void(facebook::react::LoomFunction<void()>)>
+  uiExecutor() override;
   void applyBatch(
       facebook::react::SurfaceId surfaceId,
       facebook::react::LoomMountBatch batch) override;
   void failSurface(
       facebook::react::SurfaceId surfaceId,
       const std::string& reason) override;
-  void updateViewProps(facebook::react::Tag tag, const folly::dynamic& props)
+  void updateViewProps(
+      facebook::react::Tag tag,
+      const facebook::react::LoomProps& props) override;
+  void updateViewPropsBatch(
+      const std::vector<
+          std::pair<facebook::react::Tag, facebook::react::LoomProps>>& updates)
       override;
   void registerEventTarget(
       facebook::react::SurfaceId surfaceId,
@@ -141,6 +148,13 @@ class GpuiLoomHost final : public LoomHost,
       facebook::react::Tag tag,
       const std::string& eventName,
       folly::dynamic payload,
+      facebook::react::RawEvent::Category category,
+      bool unique) override;
+  void dispatchPayload(
+      facebook::react::SurfaceId surfaceId,
+      facebook::react::Tag tag,
+      const std::string& eventName,
+      facebook::react::SharedEventPayload payload,
       facebook::react::RawEvent::Category category,
       bool unique) override;
   /// Sets the size the runtime measured for a native root or slot as the
@@ -167,7 +181,7 @@ class GpuiLoomHost final : public LoomHost,
   void updateScrollContentBounds(
       facebook::react::SurfaceId surfaceId,
       facebook::react::Tag tag,
-      const folly::dynamic& props,
+      const facebook::react::LoomProps& props,
       const facebook::react::Rect& bounds) override;
   void dispatchCommand(
       facebook::react::SurfaceId surfaceId,
@@ -223,6 +237,9 @@ class GpuiLoomHost final : public LoomHost,
     ScrollView,
     TextInput,
     Modal,
+    /// A component a module registered by name: a view whose own props go to
+    /// the module as they are.
+    Raw,
     /// A component whose code reads React Native's typed props (host
     /// components, the per-component prop extractors, third-party libraries).
     Compat,
@@ -239,6 +256,7 @@ class GpuiLoomHost final : public LoomHost,
     Kind kind{Kind::Compat};
     const rngpui::HostComponentEntry* host{nullptr};
     const rngpui::extension::ComponentPropsFn* hook{nullptr};
+    const rngpui::extension::RawComponentPropsFn* rawHook{nullptr};
   };
 
   enum Dirty : std::uint8_t {
@@ -253,13 +271,10 @@ class GpuiLoomHost final : public LoomHost,
   };
 
   /// The text a paragraph or an input was last given, held until the next
-  /// flush (and for good by a paragraph that reports its lines and by an
-  /// input).
+  /// flush (and for good by an input).
   struct TextData {
     std::shared_ptr<const facebook::react::AttributedString> string;
     facebook::react::ParagraphAttributes attributes;
-    std::shared_ptr<const facebook::react::AttributedString> reportedString;
-    facebook::react::Size reportedSize{};
     /// The layout shaped for this text, and the content width it fits.
     std::shared_ptr<void> prepared;
     float preparedWidth{0};
@@ -314,6 +329,8 @@ class GpuiLoomHost final : public LoomHost,
     /// The node has a frame. Written with `scrollMutex_` held too.
     bool laidOut{false};
     LoomViewFlags flags;
+    /// The node's whole prop set, shared with the renderer.
+    facebook::react::LoomProps props;
     /// The props of the node, parsed and waiting for the flush.
     std::unique_ptr<ViewPropsFlat> parsed;
     std::unique_ptr<LoomViewDeps> deps;
@@ -363,8 +380,15 @@ class GpuiLoomHost final : public LoomHost,
       const facebook::react::DirectUpdatePropsOperation& operation);
   void parseView(
       const facebook::react::PropsParserContext& context,
-      Node& node,
-      const folly::dynamic& props);
+      Node& node);
+  /// Draws `node` from props that were parsed already.
+  void drawParsed(
+      const std::shared_ptr<const facebook::react::Props>& props,
+      Node& node);
+  /// Applies props written outside a batch; true when a flush has to follow.
+  bool applyViewProps(
+      facebook::react::Tag tag,
+      const facebook::react::LoomProps& props);
   void retire(facebook::react::Tag tag);
   facebook::react::EventEmitter::Shared makeEmitter(
       const Node& node,
@@ -377,13 +401,8 @@ class GpuiLoomHost final : public LoomHost,
       facebook::react::Tag tag) const;
   void flushLocked();
   bool awaitsEmitter(const Node& node) const;
-  void flushNode(
-      Node& node,
-      facebook::react::Tag tag,
-      MountBatch& batch,
-      std::vector<facebook::react::Tag>& reports);
+  void flushNode(Node& node, facebook::react::Tag tag, MountBatch& batch);
   void buildViewOp(Node& node, std::uint8_t dirty, MountOp& op);
-  void reportTextLayout(Node& node, facebook::react::Tag tag);
   void scheduleFlush();
   void drop(facebook::react::Tag tag);
   void dispatchNativeEvent(

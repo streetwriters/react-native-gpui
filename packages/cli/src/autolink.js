@@ -1406,6 +1406,9 @@ export function autolink({ projectRoot = process.cwd(), configFile } = {}) {
       ...(rendererSelection.jsThread === undefined
         ? {}
         : { jsThread: rendererSelection.jsThread }),
+      ...(rendererSelection.settings === undefined
+        ? {}
+        : { settings: rendererSelection.settings }),
       reactNativeDir: rendererSelection.reactNativeDir,
     },
     rustCrates,
