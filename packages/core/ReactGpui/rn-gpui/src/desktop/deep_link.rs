@@ -139,13 +139,10 @@ fn socket_path(dir: &Path, app_id: &str) -> std::path::PathBuf {
 /// is part of the name and two users can each run the app.
 #[cfg(windows)]
 fn pipe_name(app_id: &str) -> String {
-    let user: String = std::env::var("USERNAME")
-        .unwrap_or_default()
-        .chars()
-        .filter(char::is_ascii_alphanumeric)
-        .collect();
+    let user = std::env::var("USERNAME").unwrap_or_default();
     format!(
-        r"\\.\pipe\rngpui-{user}-{:012x}",
+        r"\\.\pipe\rngpui-{:012x}-{:012x}",
+        stable_hash(&user) & 0xffff_ffff_ffff,
         stable_hash(app_id) & 0xffff_ffff_ffff
     )
 }

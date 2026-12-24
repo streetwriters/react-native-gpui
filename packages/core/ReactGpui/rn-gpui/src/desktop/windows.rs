@@ -229,6 +229,12 @@ pub fn open_window(cx: &mut App, mut options: OpenWindowOptions) -> Result<u32, 
             "window.open requires a component name",
         ));
     }
+    let mut props = options.props.clone().unwrap_or_else(|| json!({}));
+    if !props.is_object() {
+        return Err(DesktopError::invalid_argument(
+            "window.open props must be an object",
+        ));
+    }
     let store =
         store_from(cx).ok_or_else(|| DesktopError::failed("the view store is not initialized"))?;
     let (host, frame_hook) = {
@@ -436,12 +442,6 @@ pub fn open_window(cx: &mut App, mut options: OpenWindowOptions) -> Result<u32, 
         (w, h)
     };
 
-    let mut props = options.props.clone().unwrap_or_else(|| json!({}));
-    if !props.is_object() {
-        return Err(DesktopError::invalid_argument(
-            "window.open props must be an object",
-        ));
-    }
     if let Some(object) = props.as_object_mut() {
         object.insert("windowId".to_string(), json!(key));
     }
@@ -680,7 +680,7 @@ pub fn install_main_window_events(cx: &mut App, handle: AnyWindowHandle, key: u3
     super::app_state::schedule(cx);
     let _ = handle.update(cx, |_root, window, app| {
         crate::app_hooks::observer_context_for_good(app, |cx| {
-            let last = std::rc::Rc::new(std::cell::Cell::new(None::<(f32, f32, f32, f32)>));
+            let last = std::rc::Rc::new(std::cell::Cell::new(None::<((f32, f32, f32, f32), f32)>));
             cx.observe_window_bounds(window, move |_root, window, cx| {
                 let bounds = window.bounds();
                 let now = (
@@ -689,8 +689,9 @@ pub fn install_main_window_events(cx: &mut App, handle: AnyWindowHandle, key: u3
                     f32::from(bounds.size.width),
                     f32::from(bounds.size.height),
                 );
-                let previous = last.replace(Some(now));
-                if previous == Some(now) {
+                let scale = window.scale_factor();
+                let previous = last.replace(Some((now, scale)));
+                if previous == Some((now, scale)) {
                     return;
                 }
                 super::window_mirror::patch(
@@ -700,7 +701,7 @@ pub fn install_main_window_events(cx: &mut App, handle: AnyWindowHandle, key: u3
                             "bounds",
                             json!({"x": now.0, "y": now.1, "width": now.2, "height": now.3}),
                         ),
-                        ("scaleFactor", json!(window.scale_factor())),
+                        ("scaleFactor", json!(scale)),
                         ("topInset", json!(top_inset(window, key))),
                     ],
                 );
@@ -711,7 +712,7 @@ pub fn install_main_window_events(cx: &mut App, handle: AnyWindowHandle, key: u3
                 if key == MAIN_WINDOW_KEY {
                     super::display::report(window, cx, &host);
                 }
-                emit_geometry(&host, key, previous, now);
+                emit_geometry(&host, key, previous.map(|(bounds, _)| bounds), now);
             })
             .detach();
             install_activation_observer(window, cx, key).detach();
@@ -1309,7 +1310,7 @@ fn install_bounds_observer<T: 'static>(
     cx: &mut gpui::Context<T>,
     surface_id: i32,
 ) -> Subscription {
-    let last = std::rc::Rc::new(std::cell::Cell::new(None::<(f32, f32, f32, f32)>));
+    let last = std::rc::Rc::new(std::cell::Cell::new(None::<((f32, f32, f32, f32), f32)>));
     cx.observe_window_bounds(window, move |_root, window, cx| {
         let size = window.viewport_size();
         let bounds = window.bounds();
@@ -1323,8 +1324,8 @@ fn install_bounds_observer<T: 'static>(
             let _ = surface_id;
             false
         };
-        let previous = last.replace(Some((x, y, width, height)));
-        if !frame_changed && previous == Some((x, y, width, height)) {
+        let previous = last.replace(Some(((x, y, width, height), scale)));
+        if !frame_changed && previous == Some(((x, y, width, height), scale)) {
             return;
         }
         let handle: AnyWindowHandle = window.window_handle().into();
@@ -1355,7 +1356,12 @@ fn install_bounds_observer<T: 'static>(
                 ],
             );
             let host = store.read(cx).host.clone();
-            emit_geometry(&host, key, previous, (x, y, width, height));
+            emit_geometry(
+                &host,
+                key,
+                previous.map(|(bounds, _)| bounds),
+                (x, y, width, height),
+            );
         }
     })
 }

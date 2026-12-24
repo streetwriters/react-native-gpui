@@ -48,6 +48,8 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - Decoded images no view shows are kept up to 64 MB and released after that, or at once when the system runs low on memory. They stayed for the life of the app: after 120 images of 1000×1000, the tester uses 370 MB instead of 1,069 MB.
 - An image is downloaded once instead of twice, and one that failed to load is tried again when it is next shown.
 - `Image` sends the `headers` of its source, as does `Image.getSizeWithHeaders()`, so images behind a sign-in load. With several sources or a `srcSet` it shows the one that fits its size and the display's density, not the first.
+- An app whose bundle is missing says so and quits. It opened an empty window.
+- A change of display scale that leaves a window's size alone reaches its content; `window.open` rejects `props` that are not an object before it opens a window; two Windows users whose names have no ASCII letters no longer share a single-instance app; views with `accessibilityLabelledBy` are looked up instead of searched for.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

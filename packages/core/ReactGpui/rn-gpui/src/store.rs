@@ -1420,9 +1420,38 @@ pub(crate) struct NodeIndex {
     pub(crate) scroll_views: HashSet<i32>,
     pub(crate) virtual_views: HashSet<i32>,
     pub(crate) wheel_listeners: HashSet<i32>,
+    native_ids: HashMap<String, Vec<i32>>,
+    native_id_of: HashMap<i32, String>,
 }
 
 impl NodeIndex {
+    /// The views with this `nativeID`.
+    pub(crate) fn with_native_id(&self, native_id: &str) -> &[i32] {
+        self.native_ids.get(native_id).map_or(&[], Vec::as_slice)
+    }
+
+    fn set_native_id(&mut self, tag: i32, native_id: &str) {
+        let current = self.native_id_of.get(&tag).map_or("", String::as_str);
+        if current == native_id {
+            return;
+        }
+        if let Some(previous) = self.native_id_of.remove(&tag) {
+            if let Some(tags) = self.native_ids.get_mut(&previous) {
+                tags.retain(|other| *other != tag);
+                if tags.is_empty() {
+                    self.native_ids.remove(&previous);
+                }
+            }
+        }
+        if !native_id.is_empty() {
+            self.native_ids
+                .entry(native_id.to_owned())
+                .or_default()
+                .push(tag);
+            self.native_id_of.insert(tag, native_id.to_owned());
+        }
+    }
+
     fn note(&mut self, tag: i32, node: &RNNodeView) {
         let mut set = |tags: &mut HashSet<i32>, belongs: bool| {
             if belongs {
@@ -1439,6 +1468,7 @@ impl NodeIndex {
         set(&mut self.scroll_views, node.scroll.is_some());
         set(&mut self.virtual_views, node.component == "VirtualView");
         set(&mut self.wheel_listeners, node.view.on_wheel);
+        self.set_native_id(tag, &node.view.accessibility_native_id);
         if node.component == "Image" {
             let uri = node.extension_props.get("uri");
             crate::builtins::image::idle::show(tag, uri.and_then(serde_json::Value::as_str));
@@ -1447,6 +1477,7 @@ impl NodeIndex {
 
     fn forget(&mut self, tag: i32) {
         crate::builtins::image::idle::show(tag, None);
+        self.set_native_id(tag, "");
         for tags in [
             &mut self.renderers,
             &mut self.keep_visible,

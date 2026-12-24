@@ -1072,13 +1072,8 @@ impl RNNodeView {
         }
         let mut labels = Vec::new();
         for native_id in &self.view.accessibility_labelled_by {
-            let Some(tag) = store.nodes.iter().find_map(|(tag, entity)| {
-                if *tag == self.tag {
-                    return None;
-                }
-                let view = entity.read(cx);
-                (view.view.accessibility_native_id == *native_id).then_some(*tag)
-            }) else {
+            let named = store.index.with_native_id(native_id);
+            let Some(tag) = named.iter().copied().find(|tag| *tag != self.tag) else {
                 continue;
             };
             let mut label = String::new();
