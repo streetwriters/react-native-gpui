@@ -158,6 +158,18 @@ test('a double click takes a word', async () => {
   await caretAt('6-15');
 });
 
+test('a drag after a double click selects whole words', async () => {
+  await input('plain').type('hello wonderful world');
+  const [{ frame }] = await input('plain').all();
+  if (!frame) throw new Error('the input has no frame');
+  const y = frame.y + frame.height / 2 + (await app.menuBarState()).inset;
+  const middle = { x: frame.x + frame.width / 2, y };
+  await app.mouseDown(middle, { clickCount: 2 });
+  await app.mouseMove({ x: frame.x + 12, y }, { button: 'left' });
+  await app.mouseUp({ x: frame.x + 12, y });
+  await caretAt('0-15');
+});
+
 test('the caret follows the wrapped rows of a multiline input', async () => {
   await input('wrapped').type('aaaa bbbb cccc dddd eeee');
   await input('wrapped').press('home');

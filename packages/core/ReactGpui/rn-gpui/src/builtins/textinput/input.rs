@@ -358,14 +358,19 @@ pub(crate) fn select_around_point(
 ) {
     let index = offset_at_point(this, point, window, cx);
     let input = this.input_mut();
-    input.selection = if input.secure_text {
-        0..input.text.len()
-    } else if click_count == 2 {
-        crate::text::word_around(&input.text, index)
+    if input.secure_text {
+        input.selection = 0..input.text.len();
+        input.selection_anchor = None;
     } else {
-        crate::text::line_around(&input.text, index)
-    };
-    input.selection_anchor = None;
+        let taken = if click_count == 2 {
+            crate::text::word_around(&input.text, index)
+        } else {
+            crate::text::line_around(&input.text, index)
+        };
+        input.selection_anchor = Some(taken.start);
+        input.selection_unit = Some((taken.clone(), click_count));
+        input.selection = taken;
+    }
     emit_selection(this, window, cx);
 }
 
@@ -385,10 +390,24 @@ pub(crate) fn select_at_point(
             .selection_anchor
             .unwrap_or_else(|| selected_range(this).start)
     } else {
+        this.input_mut().selection_unit = None;
         index
     };
-    this.input_mut().selection_anchor = Some(anchor);
-    this.input_mut().selection = anchor.min(index)..anchor.max(index);
+    let input = this.input_mut();
+    let unit = input.selection_unit.clone().filter(|(taken, _)| {
+        taken.end <= input.text.len() && (anchor == taken.start || anchor == taken.end)
+    });
+    if let Some((taken, click_count)) = unit {
+        input.selection = crate::text::dragged_selection(&input.text, &taken, click_count, index);
+        input.selection_anchor = Some(if index < taken.start {
+            taken.end
+        } else {
+            taken.start
+        });
+    } else {
+        input.selection_anchor = Some(anchor);
+        input.selection = anchor.min(index)..anchor.max(index);
+    }
     // The press that focused the input selects everything, not a caret.
     if !extend
         && this
@@ -1298,6 +1317,9 @@ pub(crate) struct TextInputState {
     pub(crate) scroll_y: f32,
     pub(crate) content_size: (f32, f32),
     pub(crate) selection_anchor: Option<usize>,
+    /// The word or line a double or triple click took, and the click count. A
+    /// drag grows by the same while the selection still starts or ends at it.
+    pub(crate) selection_unit: Option<(std::ops::Range<usize>, usize)>,
     pub(crate) marked: Option<std::ops::Range<usize>>,
     pub(crate) event_count: i32,
     pub(crate) caret_visible: bool,
@@ -1333,6 +1355,7 @@ impl TextInputState {
         scroll_y: 0.0,
         content_size: (0.0, 0.0),
         selection_anchor: None,
+        selection_unit: None,
         marked: None,
         event_count: 0,
         caret_visible: false,

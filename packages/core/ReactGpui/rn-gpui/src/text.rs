@@ -536,6 +536,22 @@ pub(crate) fn word_around(text: &str, index: usize) -> std::ops::Range<usize> {
         .unwrap_or(line)
 }
 
+/// The selection a drag from `origin` to `index` makes. It grows by what the
+/// clicks that started it took: characters, words after two, lines after three.
+pub(crate) fn dragged_selection(
+    text: &str,
+    origin: &std::ops::Range<usize>,
+    click_count: usize,
+    index: usize,
+) -> std::ops::Range<usize> {
+    let reached = match click_count {
+        0 | 1 => index..index,
+        2 => word_around(text, index),
+        _ => line_around(text, index),
+    };
+    origin.start.min(reached.start)..origin.end.max(reached.end)
+}
+
 /// The line around `index`, without its line break.
 pub(crate) fn line_around(text: &str, index: usize) -> std::ops::Range<usize> {
     let index = text.floor_char_boundary(index);
@@ -1558,7 +1574,7 @@ fn paint_lines(
 
 #[cfg(test)]
 mod font_name_tests {
-    use super::{first_installed, font_list, normalized_font_name};
+    use super::{dragged_selection, first_installed, font_list, normalized_font_name};
 
     #[test]
     fn a_windows_font_reference_names_the_family_after_the_hash() {
@@ -1578,6 +1594,14 @@ mod font_name_tests {
         assert_eq!(family, "No Such Font");
         assert_eq!(fallbacks.unwrap().fallback_list(), ["Nor This"]);
         assert_eq!(font_list("No Such Font, system-ui").0, ".SystemUIFont");
+    }
+
+    #[test]
+    fn a_drag_after_two_clicks_grows_by_words() {
+        let text = "alpha beta gamma";
+        assert_eq!(dragged_selection(text, &(6..10), 2, 13), 6..16);
+        assert_eq!(dragged_selection(text, &(6..10), 2, 2), 0..10);
+        assert_eq!(dragged_selection(text, &(7..7), 1, 2), 2..7);
     }
 
     #[test]

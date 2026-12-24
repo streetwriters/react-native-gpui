@@ -1,5 +1,6 @@
 //! Selecting the text of a `Text` with `selectable`: a drag, a double click for
-//! a word, a triple click for a line, Copy from the menu or the context menu.
+//! a word, a triple click for a line, a drag after either, Shift and a click,
+//! Copy from the menu or the context menu.
 //!
 //! One node holds the selection at a time. Starting a selection elsewhere, or
 //! pressing anything that is not selectable text, clears the previous one.
@@ -58,8 +59,13 @@ pub(crate) fn begin(
     node: &mut RNNodeView,
     point: Point<Pixels>,
     click_count: usize,
+    shift: bool,
     cx: &mut Context<RNNodeView>,
 ) {
+    if shift && node.text_selection_anchor.is_some() {
+        extend(node, point, cx);
+        return;
+    }
     let Some(paragraph) = node.paragraph.as_ref() else {
         return;
     };
@@ -68,32 +74,28 @@ pub(crate) fn begin(
         .unwrap_or(text.len())
         .min(text.len());
     claim(node, cx);
-    match click_count {
-        0 | 1 => {
-            node.text_selection = index..index;
-            node.text_selection_anchor = Some(index);
-        }
-        2 => {
-            node.text_selection = crate::text::word_around(&text, index);
-            node.text_selection_anchor = None;
-        }
-        _ => {
-            node.text_selection = crate::text::line_around(&text, index);
-            node.text_selection_anchor = None;
-        }
-    }
+    let taken = match click_count {
+        0 | 1 => index..index,
+        2 => crate::text::word_around(&text, index),
+        _ => crate::text::line_around(&text, index),
+    };
+    node.text_selection = taken.clone();
+    node.text_selection_anchor = Some((taken, click_count));
     cx.notify();
 }
 
 /// The pointer moved with the button down.
 pub(crate) fn extend(node: &mut RNNodeView, point: Point<Pixels>, cx: &mut Context<RNNodeView>) {
-    let Some(anchor) = node.text_selection_anchor else {
+    let (Some((origin, click_count)), Some(paragraph)) =
+        (node.text_selection_anchor.clone(), node.paragraph.as_ref())
+    else {
         return;
     };
     let Some(index) = index_at(node, point, cx) else {
         return;
     };
-    node.text_selection = anchor.min(index)..anchor.max(index);
+    let text = crate::text::paragraph_text(paragraph);
+    node.text_selection = crate::text::dragged_selection(&text, &origin, click_count, index);
     cx.notify();
 }
 

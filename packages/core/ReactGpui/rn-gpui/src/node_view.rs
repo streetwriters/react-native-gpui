@@ -132,7 +132,8 @@ pub struct RNNodeView {
     /// the one it was shaped from.
     pub(crate) prepared_paragraph: Option<crate::text::PreparedParagraph>,
     pub(crate) text_selection: std::ops::Range<usize>,
-    pub(crate) text_selection_anchor: Option<usize>,
+    /// What the press that began the selection took, and its click count.
+    pub(crate) text_selection_anchor: Option<(std::ops::Range<usize>, usize)>,
     pub(crate) caret_blink_task: Task<()>,
     pub(crate) transition: Option<(crate::extensions::Transition, Instant)>,
     pub(crate) transition_forward: bool,
@@ -5670,6 +5671,7 @@ impl RNNodeView {
                                 this,
                                 event.position,
                                 event.click_count,
+                                event.modifiers.shift,
                                 cx,
                             );
                         });

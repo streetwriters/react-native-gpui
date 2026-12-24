@@ -861,6 +861,13 @@ describe('Text', () => {
       await app.getByTestId('select-text').rightClick();
       expect(await app.selectContextMenuItem('copy')).toBe(true);
       await poll(async () => (await app.clipboardText()) === 'beta');
+      // Shift and a click grow it by words, as a drag does.
+      const start = { x: frame.x + 8, y };
+      await app.mouseDown(start, { modifiers: { shift: true } });
+      await app.mouseUp(start, { modifiers: { shift: true } });
+      await app.getByTestId('select-text').rightClick();
+      expect(await app.selectContextMenuItem('copy')).toBe(true);
+      await poll(async () => (await app.clipboardText()) === 'alpha beta');
     },
   );
 

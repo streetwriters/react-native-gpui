@@ -14,7 +14,7 @@ Upstream props work as documented in the [React Native Text reference](https://r
 ## Differences
 
 - The generic families `system-ui`, `ui-sans-serif`, `ui-serif` and `ui-monospace` resolve to the system fonts. See [Fonts](https://github.com/streetwriters/react-native-gpui-modules/blob/main/modules/fonts/docs/fonts.md) to load your own.
-- Selection works with the mouse and the keyboard shortcuts of each platform when `selectable` is set.
+- Selection works with the mouse and the keyboard shortcuts of each platform when `selectable` is set. A double click takes a word and a triple click a line, dragging after either selects whole words or lines, and Shift with a click extends the selection.
 
 ## Not supported yet
 
