@@ -9,8 +9,10 @@
 #include <glog/logging.h>
 #include <GpuiHttpClient.h>
 #include <algorithm>
+#include <cctype>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -127,6 +129,33 @@ size_t wholeCharacters(const std::string& text) {
   }
   return text.size();
 }
+
+// The charset a `Content-Type` header names, or an empty string.
+std::string charsetOf(const http::Headers& headers) {
+  for (const auto& [name, value] : headers) {
+    const auto lower = [](std::string text) {
+      std::transform(text.begin(), text.end(), text.begin(), [](char letter) {
+        return static_cast<char>(
+            std::tolower(static_cast<unsigned char>(letter)));
+      });
+      return text;
+    };
+    if (lower(name) != "content-type") {
+      continue;
+    }
+    constexpr std::string_view key = "charset=";
+    const auto at = lower(value).find(key);
+    if (at == std::string::npos) {
+      return "";
+    }
+    auto charset = value.substr(at + key.size());
+    charset.erase(std::min(charset.find(';'), charset.size()));
+    std::erase_if(
+        charset, [](char letter) { return letter == '"' || letter == ' '; });
+    return charset;
+  }
+  return "";
+}
 } // namespace
 
 NetworkingModule::NetworkingModule(
@@ -161,6 +190,8 @@ void NetworkingModule::sendRequest(
 
   // The start of a character whose other bytes are in the next part.
   const auto partial = std::make_shared<std::string>();
+  // Set by the headers, for a text that is not UTF-8.
+  const auto decode = std::make_shared<rngpui::TextDecode>();
 
   http::NetworkCallbacks callbacks{
       .onUploadProgress =
@@ -171,20 +202,27 @@ void NetworkingModule::sendRequest(
             }
           },
       .onResponse =
-          [weakThis = weak_from_this(), requestId](
+          [weakThis = weak_from_this(), requestId, responseType, decode](
               uint32_t responseCode,
               const http::Headers& headers,
               const std::string& responseUrl) {
+            if (responseType == "text") {
+              *decode = rngpui::gpui_text_decoder(charsetOf(headers));
+            }
             if (auto strongThis = weakThis.lock()) {
               strongThis->didReceiveNetworkResponse(
                   requestId, responseCode, headers, responseUrl);
             }
           },
       .onBody =
-          [weakThis = weak_from_this(), requestId, responseType](
+          [weakThis = weak_from_this(), requestId, responseType, decode](
               std::unique_ptr<folly::IOBuf> data) {
             if (auto strongThis = weakThis.lock()) {
               try {
+                if (*decode) {
+                  data = folly::IOBuf::fromString(
+                      (*decode)(data->toString(), true));
+                }
                 strongThis->didReceiveNetworkData(
                     requestId, responseType, std::move(data));
               } catch (const std::exception& e) {
@@ -196,7 +234,7 @@ void NetworkingModule::sendRequest(
             }
           },
       .onBodyIncremental =
-          [weakThis = weak_from_this(), requestId, partial](
+          [weakThis = weak_from_this(), requestId, partial, decode](
               int64_t progress,
               int64_t total,
               std::unique_ptr<folly::IOBuf> body) {
@@ -206,7 +244,9 @@ void NetworkingModule::sendRequest(
             }
             const auto received =
                 static_cast<int64_t>(body->computeChainDataLength());
-            partial->append(body->toString());
+            partial->append(
+                *decode ? (*decode)(body->toString(), false)
+                        : body->toString());
             const auto whole = wholeCharacters(*partial);
             if (whole > 0) {
               strongThis->didReceiveNetworkIncrementalData(

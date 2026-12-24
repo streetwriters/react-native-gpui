@@ -28,7 +28,7 @@ await Network.setDnsOverHttps(null);
 
 An app that offers proxy rules and a secure DNS switch in its settings maps them directly: a rules string (`''` for none) is `Network.setProxy(rules || 'direct')`, and the switch is `Network.setDnsOverHttps(on ? [first, second] : null)`.
 
-WebSocket connections do not use these settings yet.
+The `responseText` of an `XMLHttpRequest` is decoded with the `charset` of the response, and `FileReader.readAsText()` with the encoding it is given. `fetch().text()` is always UTF-8, as on the web.
 
 ---
 

@@ -64,6 +64,7 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 - `fontFamily` takes a list, as in CSS: the first installed family draws the text and the others the characters it lacks, so an app can choose the Chinese, Japanese or Korean font that goes with a Latin one. `serif`, `sans-serif` and the `ui-` families work, and bundled `.ttc` font collections are loaded.
 - Dragging after a double or triple click selects whole words or lines, in `TextInput` and in selectable `Text`, where Shift and a click now extends the selection.
 - A reload waits for calls from other threads that are using the React instance. One that arrived as a reload began could use what it was destroying.
+- `responseText` of an `XMLHttpRequest` is decoded with the charset the response names, and `FileReader.readAsText()` with the encoding it is given. Everything was read as UTF-8.
 
 ## 0.87.0-alpha.6 - 2026-11-30
 

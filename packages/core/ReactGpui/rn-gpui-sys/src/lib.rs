@@ -397,6 +397,13 @@ pub mod ffi {
         /// can skip formatting a message nobody reads.
         fn rn_gpui_log_enabled(level: i32) -> bool;
         fn rn_gpui_on_surface_stopped(surface_id: i32);
+        type TextDecoder;
+        /// Whether text of `charset` is UTF-8. A name nobody knows is, as is none.
+        fn rn_gpui_charset_is_utf8(charset: &str) -> bool;
+        fn rn_gpui_text_decoder(charset: &str) -> Box<TextDecoder>;
+        /// The text of the next `bytes`. A character cut off at their end comes
+        /// with the bytes after it.
+        fn decode(self: &mut TextDecoder, bytes: &[u8], last: bool) -> String;
         /// JavaScript threw an error React Native calls fatal.
         fn rn_gpui_on_js_fatal();
     }
@@ -1069,6 +1076,30 @@ fn rn_gpui_measure_lines(p: &ffi::ParagraphFlat, max_width: f32) -> Vec<ffi::Lin
     match LINES_HANDLER.get() {
         Some(handler) => handler(p, max_width),
         None => Vec::new(),
+    }
+}
+
+/// Decodes text in one of the encodings of the web.
+pub struct TextDecoder(encoding_rs::Decoder);
+
+fn encoding_of(charset: &str) -> &'static encoding_rs::Encoding {
+    encoding_rs::Encoding::for_label(charset.as_bytes()).unwrap_or(encoding_rs::UTF_8)
+}
+
+fn rn_gpui_charset_is_utf8(charset: &str) -> bool {
+    encoding_of(charset) == encoding_rs::UTF_8
+}
+
+fn rn_gpui_text_decoder(charset: &str) -> Box<TextDecoder> {
+    Box::new(TextDecoder(encoding_of(charset).new_decoder()))
+}
+
+impl TextDecoder {
+    fn decode(&mut self, bytes: &[u8], last: bool) -> String {
+        let capacity = self.0.max_utf8_buffer_length(bytes.len()).unwrap_or(0);
+        let mut text = String::with_capacity(capacity);
+        let _ = self.0.decode_to_string(bytes, &mut text, last);
+        text
     }
 }
 

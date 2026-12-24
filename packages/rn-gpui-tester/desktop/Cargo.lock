@@ -5443,6 +5443,7 @@ dependencies = [
  "cmake",
  "cxx",
  "cxx-build",
+ "encoding_rs",
  "log",
  "rn-gpui-module",
  "serde_json",

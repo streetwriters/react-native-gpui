@@ -1,5 +1,6 @@
 #include "FileReaderModule.h"
 
+#include <GpuiHttpClient.h>
 #include <react/io/BlobModule.h>
 #include <react/utils/Base64.h>
 #include <utility>
@@ -41,14 +42,12 @@ AsyncPromise<std::string> FileReaderModule::readAsText(
     jsi::Object blob,
     std::string encoding) {
   AsyncPromise<std::string> promise(rt, jsInvoker_);
-  if (encoding != "utf-8" && encoding != "UTF-8" && encoding != "utf8") {
-    promise.reject("Only UTF-8 Blob text decoding is currently supported");
-    return promise;
-  }
   const auto reference = readBlobReference(rt, blob);
   const auto bytes = readBlob(reference.blobId, reference.offset, reference.size);
   if (!bytes) {
     promise.reject("Blob data is no longer available");
+  } else if (const auto decode = rngpui::gpui_text_decoder(encoding)) {
+    promise.resolve(decode(*bytes, true));
   } else {
     promise.resolve(*bytes);
   }

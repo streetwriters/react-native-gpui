@@ -197,3 +197,20 @@ void rn_gpui_http_request_cancel(std::uint64_t request_id) {
 }
 
 } // namespace rngpui
+
+namespace rngpui {
+TextDecode gpui_text_decoder(const std::string& charset) {
+  if (rn_gpui_charset_is_utf8(rust::Str(charset))) {
+    return nullptr;
+  }
+  auto decoder = std::make_shared<rust::Box<TextDecoder>>(
+      rn_gpui_text_decoder(rust::Str(charset)));
+  return [decoder](const std::string& bytes, bool last) {
+    const auto text = (*decoder)->decode(
+        rust::Slice<const uint8_t>(
+            reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()),
+        last);
+    return std::string(text);
+  };
+}
+} // namespace rngpui

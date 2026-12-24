@@ -109,6 +109,16 @@ beforeAll(async () => {
       response.end(packed);
       return;
     }
+    if (request.url === '/shift-jis') {
+      // The second character is cut in half between the two parts.
+      const bytes = Buffer.from('93fa967b8cea', 'hex');
+      response.writeHead(200, {
+        'content-type': 'text/plain; charset="Shift_JIS"',
+      });
+      response.write(bytes.subarray(0, 3));
+      setTimeout(() => response.end(bytes.subarray(3)), 200);
+      return;
+    }
     if (request.url === '/never') return;
     if (request.url === '/large') {
       response.end(Buffer.alloc(4 << 20, 'x'));
@@ -249,6 +259,10 @@ test('streamed text arrives in whole characters, after its status', async () => 
 
 test('a compressed response arrives as it was written', async () => {
   expect(await run('gzip')).toBe('200 45000 bytes, total unknown');
+});
+
+test('text in another charset is decoded, whole, in parts and from a blob', async () => {
+  expect(await run('charset')).toBe('日本語 日本語 日本語');
 });
 
 test('a WebSocket goes through the proxy, or says that it was refused', async () => {

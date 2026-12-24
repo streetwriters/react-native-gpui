@@ -222,6 +222,27 @@ const SCENARIOS: Record<string, (host?: string) => Promise<string>> = {
       request.send();
     });
   },
+  charset: async () => {
+    await Network.setProxy('direct');
+    const load = (whole: boolean) =>
+      new Promise<string>(resolve => {
+        const request = new XMLHttpRequest();
+        request.open('GET', 'http://127.0.0.1:38518/shift-jis');
+        // A listener for progress makes the text arrive in parts.
+        if (!whole) request.onprogress = () => {};
+        request.onload = () => resolve(request.responseText);
+        request.onerror = () => resolve('failed');
+        request.send();
+      });
+    const blob = await (await fetch('http://127.0.0.1:38518/shift-jis')).blob();
+    const read = await new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => resolve('failed');
+      reader.readAsText(blob, 'shift_jis');
+    });
+    return `${await load(true)} ${await load(false)} ${read}`;
+  },
   socket: () => talk('ws://127.0.0.1:38518/socket'),
   proxiedSocket: async () => {
     await Network.setProxy('http://user:secret@127.0.0.1:38517');
