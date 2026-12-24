@@ -130,6 +130,10 @@ class ReactHost {
   std::unique_ptr<ReactInstanceData> reactInstanceData_;
   std::unique_ptr<ReactInstance> reactInstance_;
   std::atomic<bool> isReloadingReactInstance_{false};
+  // Calls from other threads that are using the instance now. A reload waits
+  // for them before it destroys the instance.
+  mutable std::atomic<int> instanceUsers_{0};
+  class InstanceUse;
   /// Incremented by `createReactInstance`, so it is 1 for the first instance and
   /// one more after each reload. See `instanceGeneration`.
   std::atomic<uint64_t> instanceGeneration_{0};

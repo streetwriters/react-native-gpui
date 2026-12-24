@@ -353,6 +353,11 @@ void ReactHost::reloadReactInstance() {
 
   std::thread([this]() {
     folly::setThreadName("ReactReload");
+    // Later calls see the flag and leave.
+    for (int users = instanceUsers_.load(); users != 0;
+         users = instanceUsers_.load()) {
+      instanceUsers_.wait(users);
+    }
 
     std::vector<SurfaceManager::SurfaceProps> surfaceProps;
     for (auto& surfaceId : surfaceManager_->getRunningSurfaces()) {
@@ -545,9 +550,32 @@ std::unordered_set<SurfaceId> ReactHost::getRunningSurfaces() const noexcept {
   return surfaceManager_->getRunningSurfaces();
 }
 
+// Keeps a reload from destroying the instance during a call. It is false when
+// a reload has begun.
+class ReactHost::InstanceUse {
+ public:
+  explicit InstanceUse(const ReactHost& host) : host_(host) {
+    ++host_.instanceUsers_;
+  }
+  ~InstanceUse() {
+    if (--host_.instanceUsers_ == 0) {
+      host_.instanceUsers_.notify_all();
+    }
+  }
+  InstanceUse(const InstanceUse&) = delete;
+  InstanceUse& operator=(const InstanceUse&) = delete;
+  explicit operator bool() const {
+    return !host_.isReloadingReactInstance_;
+  }
+
+ private:
+  const ReactHost& host_;
+};
+
 std::optional<Size> ReactHost::surfaceContentSize(
     SurfaceId surfaceId) const {
-  if (isReloadingReactInstance_ || scheduler_ == nullptr) {
+  const InstanceUse use(*this);
+  if (!use || scheduler_ == nullptr) {
     return std::nullopt;
   }
   const auto uiManager = scheduler_->getUIManager();
@@ -565,7 +593,7 @@ std::optional<Size> ReactHost::surfaceContentSize(
 
 void ReactHost::runOnScheduler(
     std::function<void(Scheduler& scheduler)>&& task) const {
-  if (!isReloadingReactInstance_) {
+  if (const InstanceUse use(*this); use) {
     task(*scheduler_);
   }
 }
@@ -573,14 +601,14 @@ void ReactHost::runOnScheduler(
 void ReactHost::runOnRuntimeScheduler(
     std::function<void(jsi::Runtime& runtime)>&& task,
     SchedulerPriority priority) const noexcept {
-  if (!isReloadingReactInstance_) {
+  if (const InstanceUse use(*this); use) {
     reactInstance_->getRuntimeScheduler()->scheduleTask(
         priority, std::move(task));
   }
 }
 
 void ReactHost::emitDeviceEvent(folly::dynamic&& args) {
-  if (!isReloadingReactInstance_) {
+  if (const InstanceUse use(*this); use) {
     reactInstance_->callFunctionOnModule(
         "RCTDeviceEventEmitter", "emit", std::move(args));
   }
