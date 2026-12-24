@@ -119,6 +119,8 @@ test('single-line input stays fixed, clips selection, and scrolls with its caret
 
 test('PanResponder moves its view in both axes and releases', async () => {
   await launch('PanResponderFixture');
+  // A window that stops being active cancels its presses.
+  await app.focusWindow();
   const source = (await app.query('testID', 'pan-source', true))[0];
   await app.getByTestId('pan-source').dragTo(app.getByTestId('pan-target'));
   await desktopExpect(app.getByText('Released')).toBeVisible();
