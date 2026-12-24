@@ -126,11 +126,10 @@ void PlatformTimerRegistryImpl::startTimer(uint32_t timerId, double delayMs) {
   // RN's generic TimerManager currently implements requestAnimationFrame as
   // setTimeout(0). Re-arming that timer with a zero delay spins this worker and
   // floods the JS runtime (observed at >70k Animated.Value updates/second),
-  // starving input and making transforms visibly janky. Pace sub-frame timers
-  // at 60 Hz; JS still receives the normal timer callback, but at a useful
-  // desktop frame cadence instead of an unbounded tight loop.
-  constexpr double kMinimumFrameTimerMs = 1000.0 / 60.0;
-  const auto scheduledDelayMs = std::max(delayMs, kMinimumFrameTimerMs);
+  // starving input and making transforms visibly janky. Pace timers without a
+  // delay at 60 Hz. `setTimeout` always has one (index.desktop.js).
+  constexpr double kFrameMs = 1000.0 / 60.0;
+  const auto scheduledDelayMs = delayMs >= 1 ? delayMs : kFrameMs;
   {
     std::lock_guard<std::mutex> guard(timersMutex_);
     if (auto it = timers_.find(timerId); it != timers_.end()) {

@@ -11,4 +11,10 @@ const {
 
 installDesktopWindowContext();
 
+// The host cannot tell a timeout of 0 from a requested frame, and would keep it
+// until the next one. 1 ms is what 0 means in Node.
+const nativeSetTimeout = global.setTimeout;
+global.setTimeout = (callback, delay, ...args) =>
+  nativeSetTimeout(callback, delay >= 1 ? delay : 1, ...args);
+
 module.exports = require('react-native');

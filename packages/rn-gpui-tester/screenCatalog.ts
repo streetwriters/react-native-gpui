@@ -372,6 +372,12 @@ export const screens = [
     fixture: 'ImageCacheFixture',
   },
   {
+    id: 'timers',
+    title: 'Timers',
+    group: 'APIs',
+    fixture: 'TimersFixture',
+  },
+  {
     id: 'native-animated-styles',
     title: 'Native driver styles',
     group: 'APIs',

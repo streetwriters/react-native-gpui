@@ -20,7 +20,42 @@
 #include <sys/syscall.h>
 #endif
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+#include <timeapi.h>
+#endif
+
 namespace facebook::react {
+
+#ifdef _WIN32
+namespace {
+
+// Windows ends a wait on a 15.6 ms tick, so one of 16 ms takes two of them.
+// A 1 ms tick costs power, so it is asked for only while a short wait runs.
+class PreciseWait {
+ public:
+  explicit PreciseWait(std::chrono::steady_clock::duration wait)
+      : active_(
+            wait < std::chrono::milliseconds(32) &&
+            timeBeginPeriod(1) == TIMERR_NOERROR) {}
+  ~PreciseWait() {
+    if (active_) {
+      timeEndPeriod(1);
+    }
+  }
+  PreciseWait(const PreciseWait&) = delete;
+  PreciseWait& operator=(const PreciseWait&) = delete;
+
+ private:
+  bool active_;
+};
+
+} // namespace
+#endif
 
 TaskDispatchThread::TaskDispatchThread(
     std::string_view threadName,
@@ -128,6 +163,9 @@ void TaskDispatchThread::loop() noexcept {
       if (running_) {
         if (dispatchTime > now) {
           // Wait until the scheduled task time, if delayed
+#ifdef _WIN32
+          const PreciseWait precise(dispatchTime - now);
+#endif
           loopCv_.wait_until(lock, dispatchTime);
           continue;
         }

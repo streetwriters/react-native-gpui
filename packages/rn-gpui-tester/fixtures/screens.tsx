@@ -55,6 +55,8 @@ export const renderScreen: Record<
       require('./components/ImageCacheFixture').default,
       props,
     ),
+  timers: props =>
+    React.createElement(require('./components/TimersFixture').default, props),
   'native-animated-styles': props =>
     React.createElement(
       require('./components/NativeAnimatedStylesFixture').default,
