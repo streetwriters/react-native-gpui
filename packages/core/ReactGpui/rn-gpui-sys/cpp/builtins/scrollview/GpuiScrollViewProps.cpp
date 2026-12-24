@@ -45,7 +45,8 @@ std::string scrollViewPropsJson(
       offsets.push_back(offset);
     }
     object["snapToOffsets"] = offsets;
-    switch (props->snapToAlignment) {
+    switch (props->snapToAlignment.value_or(
+        facebook::react::ScrollViewSnapToAlignment::Start)) {
       case facebook::react::ScrollViewSnapToAlignment::Center:
         object["snapToAlignment"] = "center";
         break;

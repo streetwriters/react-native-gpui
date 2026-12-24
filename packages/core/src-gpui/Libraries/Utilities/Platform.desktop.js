@@ -3,7 +3,7 @@
 // also work in a bundle — Metro rebases a patched module's imports onto its
 // upstream location — but only there, which makes this file's own logic
 // untestable outside a running app.
-import { TurboModuleRegistry } from 'react-native';
+import { ReactNativeVersion, TurboModuleRegistry } from 'react-native';
 
 function readJsEngine() {
   try {
@@ -34,10 +34,10 @@ const staticConstants = {
   interfaceIdiom: 'desktop',
   isDisableAnimations: false,
   reactNativeVersion: {
-    major: 0,
-    minor: 87,
-    patch: 1,
-    prerelease: null,
+    major: ReactNativeVersion.major,
+    minor: ReactNativeVersion.minor,
+    patch: ReactNativeVersion.patch,
+    prerelease: ReactNativeVersion.prerelease,
   },
 };
 

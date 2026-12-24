@@ -84,8 +84,8 @@ const TextInput = React.forwardRef(function GPUITextInput(props, ref) {
     if (instance == null) return undefined;
     TextInputState.registerInput(instance);
     return () => {
-      TextInputState.unregisterInput(instance);
       TextInputState.blurInput(instance);
+      TextInputState.unregisterInput(instance);
     };
   }, []);
 

@@ -130,21 +130,15 @@ describe('the generated glue', () => {
 
   test('maps an ArrayBuffer to the crate type, in arguments and results', () => {
     const mapped = generateFor(
-      fixture
-        .replace(
-          'nothing(): void;',
-          'nothing(buffer: ArrayBuffer): void;\n  bytes(): ArrayBuffer;',
-        )
-        .replace(
-          'readonly onProgress: CodegenTypes.EventEmitter<number>;',
-          'readonly onProgress: CodegenTypes.EventEmitter<ArrayBuffer>;',
-        ),
+      fixture.replace(
+        'nothing(): void;',
+        'nothing(buffer: ArrayBuffer): void;\n  bytes(): ArrayBuffer;',
+      ),
     );
     expect(mapped).toContain('fn nothing(&self, buffer: ArrayBuffer);');
     expect(mapped).toContain(
       'fn bytes(&self) -> Result<ArrayBuffer, ModuleError>;',
     );
-    expect(mapped).toContain('pub fn on_progress(&self, value: ArrayBuffer)');
     expect(mapped).toContain('ArrayBuffer, EventEmitter, EventInfo');
   });
 

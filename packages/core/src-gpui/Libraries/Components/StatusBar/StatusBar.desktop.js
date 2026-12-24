@@ -15,6 +15,8 @@ export type StatusBarStyle =
 
 export type StatusBarAnimation = 'none' | 'fade' | 'slide';
 
+export type StatusBarVerticalBarEdgeIOS = 'leading' | 'trailing';
+
 export type StatusBarProps = $ReadOnly<{
   animated?: boolean,
   backgroundColor?: ?string,
@@ -37,6 +39,10 @@ class StatusBar extends React.Component<StatusBarProps> {
   static setBackgroundColor(color: string, animated?: boolean) {}
 
   static setTranslucent(translucent: boolean) {}
+
+  static getVerticalBarEdgeIOS(): ?StatusBarVerticalBarEdgeIOS {
+    return null;
+  }
 
   static pushStackEntry(props: StatusBarProps): StatusBarProps {
     return props;

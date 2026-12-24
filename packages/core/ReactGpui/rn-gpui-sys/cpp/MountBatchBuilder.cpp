@@ -409,8 +409,8 @@ static ViewPropsFlat flattenView(const ShadowView& shadowView) {
   out.accessibility_hint = props->accessibilityHint;
   out.accessibility_language = props->accessibilityLanguage;
   out.accessibility_role = props->accessibilityRole;
-  if (props->role != Role::None) {
-    out.accessibility_role = toString(props->role);
+  if (props->role.value_or(Role::None) != Role::None) {
+    out.accessibility_role = toString(*props->role);
   }
   out.accessibility_traits = static_cast<uint32_t>(props->accessibilityTraits);
   for (const auto& tag : props->accessibilityOrder) {
@@ -462,8 +462,8 @@ static ViewPropsFlat flattenView(const ShadowView& shadowView) {
     const auto& state = *props->accessibilityState;
     out.accessibility_disabled =
         state.disabled || (out.accessibility_traits & (1u << 8)) != 0;
-    out.accessibility_selected =
-        state.selected || (out.accessibility_traits & (1u << 3)) != 0;
+    out.accessibility_selected = state.selected.value_or(false) ||
+        (out.accessibility_traits & (1u << 3)) != 0;
     out.accessibility_busy = state.busy;
     switch (state.checked) {
       case AccessibilityState::Unchecked:

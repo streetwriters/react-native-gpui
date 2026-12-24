@@ -68,7 +68,8 @@ YG_ENUM_DECL(
     YGErrataAbsolutePositionWithoutInsetsExcludesPadding = 2,
     YGErrataAbsolutePercentAgainstInnerSize = 4,
     YGErrataMinSizeUndefinedInsteadOfAuto = 8,
-    YGErrataFlexBasisAsIntrinsicSize = 16,
+    YGErrataFlexFirstPassUsesRunningTotals = 16,
+    YGErrataFlexBasisAsIntrinsicSize = 32,
     YGErrataAll = 2147483647,
     YGErrataClassic = 2147483646)
 YG_DEFINE_ENUM_FLAG_OPERATORS(YGErrata)

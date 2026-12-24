@@ -477,6 +477,9 @@ fn main() {
     }
     let generator = cmake_generator(use_ccache);
     if msvc_target() {
+        // cl and ccache write under longer names next to the object, and those
+        // have to fit in MAX_PATH too. CMake shortens an object path over this.
+        defines.push(("CMAKE_OBJECT_PATH_MAX", "230".to_string()));
         // Rust always links the release CRT (msvcrt). CMake's Debug config
         // would compile with /MDd and the final link then fails on
         // _CrtDbgReport / _calloc_dbg, so pin every target, including

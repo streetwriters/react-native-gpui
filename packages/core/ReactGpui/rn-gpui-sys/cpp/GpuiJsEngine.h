@@ -59,6 +59,12 @@ class GpuiFeatureFlagsOverrides
     return true;
   }
 
+  // Prepared layouts are for hosts whose text layout manager makes them. With
+  // this on, selectable text is a component of its own, SelectableParagraph.
+  bool enablePreparedTextLayout() override {
+    return false;
+  }
+
   // The shared animation backend needs a platform frame source: only the Loom
   // renderer provides one.
   bool useSharedAnimatedBackend() override {

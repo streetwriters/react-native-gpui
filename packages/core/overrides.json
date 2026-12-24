@@ -6,20 +6,27 @@
     "index.desktop.js",
     "src-gpui/**"
   ],
-  "baseVersion": "0.87.1",
+  "baseVersion": "0.89.1",
   "overrides": [
     {
       "type": "derived",
       "file": "index.desktop.js",
       "baseFile": "packages/react-native/index.js",
-      "baseHash": "5aa61d7bd7be95533271f158851e8398cdec478a",
+      "baseHash": "94ba32c827962ac645903cf9e14ffc25eee6e4b1",
+      "issue": 0
+    },
+    {
+      "type": "derived",
+      "file": "src-gpui/src/private/renderer/events/LegacySyntheticEvent.desktop.js",
+      "baseFile": "packages/react-native/src/private/renderer/events/LegacySyntheticEvent.js",
+      "baseHash": "04388f4386a0f7a0d1459efaefa865c88ffbc3ba",
       "issue": 0
     },
     {
       "type": "derived",
       "file": "src-gpui/Libraries/Components/ScrollView/ScrollViewNativeComponent.desktop.js",
       "baseFile": "packages/react-native/Libraries/Components/ScrollView/ScrollViewNativeComponent.js",
-      "baseHash": "03c80ab274d3522bf5ef5358bfe7e88a0d303b79",
+      "baseHash": "2012f7db110a78c8556443428c3bbee2e6d09d95",
       "issue": 0
     },
     {
@@ -46,7 +53,7 @@
       "type": "derived",
       "file": "src-gpui/Libraries/Components/ScrollView/ScrollView.desktop.js",
       "baseFile": "packages/react-native/Libraries/Components/ScrollView/ScrollView.js",
-      "baseHash": "9fd5ee02c2cdc4981768f2d684c6aafeb93915f1",
+      "baseHash": "942db109b877de9e0e5a72d7ad4b080b8c66eda7",
       "issue": 0
     },
     {
@@ -61,7 +68,7 @@
       "type": "derived",
       "file": "src-gpui/Libraries/Components/TextInput/TextInputState.desktop.js",
       "baseFile": "packages/react-native/Libraries/Components/TextInput/TextInputState.js",
-      "baseHash": "e310687c98b6de40bfe9d939639de566a91fca85",
+      "baseHash": "cae5c004b2feb317cc72d5f503192d7b90bbe5ff",
       "issue": 0
     },
     {
@@ -90,49 +97,49 @@
       "type": "patch",
       "file": "ReactCommonOverrides/react/renderer/textlayoutmanager/TextLayoutManager.h",
       "baseFile": "packages/react-native/ReactCommon/react/renderer/textlayoutmanager/platform/cxx/react/renderer/textlayoutmanager/TextLayoutManager.h",
-      "baseHash": "d793fdfd67dadfdb031adcb67f6eb5279ed07bb4",
+      "baseHash": "b77c9406ca939dad3d37d9458568a8176abed49d",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/yoga/algorithm/CalculateLayout.cpp",
       "baseFile": "packages/react-native/ReactCommon/yoga/yoga/algorithm/CalculateLayout.cpp",
-      "baseHash": "35fbbecd6d7980bf4aec4e8a02f27527c5fd18e8",
+      "baseHash": "60ce969486c74d8e4131a58a78cd9f196e27cd05",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/yoga/YGEnums.h",
       "baseFile": "packages/react-native/ReactCommon/yoga/yoga/YGEnums.h",
-      "baseHash": "3fa6a2ed92160645b9099f6ad680453dbe39f88b",
+      "baseHash": "53779acafc64428de0f809908c2e77d52081d0ed",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/yoga/YGEnums.cpp",
       "baseFile": "packages/react-native/ReactCommon/yoga/yoga/YGEnums.cpp",
-      "baseHash": "dfd624176324125461d373899ff2fca93097788d",
+      "baseHash": "dd622da0df48f605e1ae52efe24dd02aa3c5dcfb",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/yoga/enums/Errata.h",
       "baseFile": "packages/react-native/ReactCommon/yoga/yoga/enums/Errata.h",
-      "baseHash": "32a08558396038f28d0257421be72656262cdbf5",
+      "baseHash": "f4472b83fd189e0fe5b93289a95d41b83234b0d3",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/react/renderer/components/view/HostPlatformViewProps.h",
       "baseFile": "packages/react-native/ReactCommon/react/renderer/components/view/platform/cxx/react/renderer/components/view/HostPlatformViewProps.h",
-      "baseHash": "9c378b43b42022f3769b9fa788a353bf387ab391",
+      "baseHash": "14ade1ab92e2ad12e611a0a17dd771c6c5ca61c0",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/react/renderer/components/view/HostPlatformViewTraitsInitializer.h",
       "baseFile": "packages/react-native/ReactCommon/react/renderer/components/view/platform/cxx/react/renderer/components/view/HostPlatformViewTraitsInitializer.h",
-      "baseHash": "6176ff1061b41ade659d2e7f83fa48eb273ae60e",
+      "baseHash": "e87f216e5bc3a117a542bf12919c1dbc65eb7fe9",
       "issue": 0
     },
     {
@@ -167,7 +174,7 @@
       "type": "patch",
       "file": "src-gpui/Libraries/LogBox/UI/LogBoxInspectorHeader.desktop.js",
       "baseFile": "packages/react-native/Libraries/LogBox/UI/LogBoxInspectorHeader.js",
-      "baseHash": "ffb9ae6a81577f35df0a7dda0546d00d7799c95e",
+      "baseHash": "09b9ba217a33340124e6c283aaa7031f72f2c365",
       "issue": 0
     },
     {
@@ -194,30 +201,30 @@
       "type": "patch",
       "file": "ReactCommonOverrides/react/nativemodule/dom/NativeDOM.h",
       "baseFile": "packages/react-native/ReactCommon/react/nativemodule/dom/NativeDOM.h",
-      "baseHash": "d6acbe5683b2cc276509305f9cafc721ad92a88c",
+      "baseHash": "72f6db54f1bcb7ce951ea88b44a297e34413e591",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/react/nativemodule/dom/NativeDOM.cpp",
       "baseFile": "packages/react-native/ReactCommon/react/nativemodule/dom/NativeDOM.cpp",
-      "baseHash": "190c251544809795faf1be36043d2684d49d8627",
+      "baseHash": "acefc69775904719565320a60ed850ed32cc23c1",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/react/renderer/components/textinput/BaseTextInputShadowNode.h",
       "baseFile": "packages/react-native/ReactCommon/react/renderer/components/textinput/BaseTextInputShadowNode.h",
-      "baseHash": "a94e72f4836e257f6cd1fe9cb21ede410169e267",
+      "baseHash": "5806f3db3f5f0b6b9019cb0007e5c20218b8ba3a",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides.loom/react/nativemodule/dom/NativeDOM.cpp",
       "baseFile": "packages/react-native/ReactCommon/react/nativemodule/dom/NativeDOM.cpp",
-      "baseHash": "190c251544809795faf1be36043d2684d49d8627",
+      "baseHash": "acefc69775904719565320a60ed850ed32cc23c1",
       "loomBaseFile": "ReactCommon/react/nativemodule/dom/NativeDOM.cpp",
-      "loomBaseHash": "c5d01a411c1e006f42ae68366a4b718825637fafb45fcc6d203a15d8dc2bac07",
+      "loomBaseHash": "fc4c9e8c10d9607f817c8e492bf23134005d9ecc610b5a1c7d9a5fb81bfbf0a2",
       "issue": 0
     },
     {
@@ -228,9 +235,9 @@
       "type": "patch",
       "file": "ReactCommonOverrides.loom/react/nativemodule/dom/NativeDOM.h",
       "baseFile": "packages/react-native/ReactCommon/react/nativemodule/dom/NativeDOM.h",
-      "baseHash": "d6acbe5683b2cc276509305f9cafc721ad92a88c",
+      "baseHash": "72f6db54f1bcb7ce951ea88b44a297e34413e591",
       "loomBaseFile": "ReactCommon/react/nativemodule/dom/NativeDOM.h",
-      "loomBaseHash": "a96b02643dbb508ffaba7e0a01e4490009c846e3ee156be2b1cab809465e7935",
+      "loomBaseHash": "e5d3631db37425886a4a56a583f20d3afe0334a1a0de609a864e4b1d3f30c4a4",
       "issue": 0
     },
     {
@@ -503,7 +510,7 @@
       "type": "patch",
       "file": "ReactCommonOverrides/react/renderer/animated/internal/NativeAnimatedAllowlist.h",
       "baseFile": "packages/react-native/ReactCommon/react/renderer/animated/internal/NativeAnimatedAllowlist.h",
-      "baseHash": "57d32b93a65384f41fbcf71c6b58636a7d8c2010",
+      "baseHash": "a137705d1253db8100d074831f86268b91b632ad",
       "issue": 0
     }
   ]

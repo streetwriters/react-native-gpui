@@ -160,8 +160,13 @@ describe('Switch', () => {
 
   test('a disabled switch ignores clicks', async () => {
     const changes = await text('switch-changes');
-    const [node] = await app.query('testID', 'switch-disabled', true);
-    await app.click(node.tag);
+    const [{ frame }] = await app.query('testID', 'switch-disabled', true);
+    const middle = {
+      x: frame.x + frame.width / 2,
+      y: frame.y + frame.height / 2 + (await surfaceTop()),
+    };
+    await app.mouseDown(middle);
+    await app.mouseUp(middle);
     await new Promise(resolve => setTimeout(resolve, 200));
     expect(await text('switch-changes')).toBe(changes);
   });

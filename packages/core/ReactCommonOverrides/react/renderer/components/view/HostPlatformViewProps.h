@@ -1,5 +1,7 @@
 #pragma once
 
+#include <react/cxxstableapi/UmbrellaGuard.h>
+
 #include <react/renderer/components/view/BaseViewProps.h>
 #include <react/renderer/core/PropsMacros.h>
 #include <react/renderer/core/propsConversions.h>

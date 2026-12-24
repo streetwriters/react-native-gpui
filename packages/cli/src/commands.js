@@ -1021,7 +1021,7 @@ const ENV_TYPES_CONTENT = `/// <reference types="@react-native-gpui/core/types" 
 // Added by react-native-gpui. Do not edit: it is regenerated.
 `;
 
-/** The minor of a React Native version or range such as `0.87.1` or `^0.87.0`. */
+/** The minor of a React Native version or range such as `0.89.1` or `^0.89.0`. */
 export function reactNativeMinor(spec) {
   const match = /(?:^|[^\d.])0\.(\d+)\.\d+/u.exec(String(spec ?? ''));
   return match === null ? undefined : Number(match[1]);
@@ -1031,7 +1031,7 @@ export function reactNativeMinor(spec) {
  * The range of our packages that supports the app's React Native minor.
  *
  * Our packages are versioned `0.<react-native minor>.<patch>`, so React Native
- * 0.87 takes `0.87.x`. The prerelease floor lets the alphas satisfy it.
+ * 0.89 takes `0.89.x`. The prerelease floor lets the alphas satisfy it.
  */
 export function gpuiVersionRange(projectRoot, packageJson) {
   let minor = reactNativeMinor(
@@ -1053,7 +1053,7 @@ export function gpuiVersionRange(projectRoot, packageJson) {
   }
   if (minor === undefined) {
     throw new Error(
-      'Cannot tell which React Native version this app uses. Pin react-native to an exact version such as 0.87.1 in package.json.',
+      'Cannot tell which React Native version this app uses. Pin react-native to an exact version such as 0.89.1 in package.json.',
     );
   }
   return `~0.${minor}.0-alpha.0`;
@@ -1378,11 +1378,11 @@ export function initProject({ appName, destination, initArgs = [] }) {
       npxCommand,
       npxArgs([
         '--yes',
-        '@react-native-community/cli@^20.2.0',
+        '@react-native-community/cli@^21.1.2',
         'init',
         appName,
         '--version',
-        '0.87.1',
+        '0.89.1',
         '--skip-install',
         '--directory',
         destination,
@@ -1539,14 +1539,14 @@ export function createLibrary({
     version: '0.0.1',
     private: true,
     dependencies: {
-      react: '19.2.3',
-      'react-native': '0.87.1',
+      react: '19.3.0',
+      'react-native': '0.89.1',
       [packageName]: 'file:..',
     },
     devDependencies: {
-      '@react-native-community/cli': '^20.2.0',
-      '@react-native/babel-preset': '0.87.1',
-      '@react-native/metro-config': '0.87.1',
+      '@react-native-community/cli': '^21.1.2',
+      '@react-native/babel-preset': '0.89.1',
+      '@react-native/metro-config': '0.89.1',
       vitest: '^3.2.4',
     },
   });

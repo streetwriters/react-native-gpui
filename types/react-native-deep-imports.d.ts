@@ -1,7 +1,7 @@
 /**
  * Types for the React Native internals the desktop platform imports by path.
  *
- * React Native 0.87's `exports` map gives these paths `"types": null`, so they
+ * React Native 0.89's `exports` map gives these paths `"types": null`, so they
  * resolve at runtime but have no declarations. Only the members this repo uses
  * are declared. Development only: it is referenced from the repo's tsconfigs and
  * is not published.

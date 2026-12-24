@@ -492,6 +492,7 @@ target_link_libraries(rrc_textinput_gpui PUBLIC
   react_renderer_componentregistry
   react_renderer_core
   react_renderer_graphics
+  react_renderer_imagemanager
   react_renderer_mounting
   react_renderer_textlayoutmanager
   react_renderer_uimanager
@@ -523,6 +524,7 @@ add_react_common_subdir(react/renderer/leakchecker)
 add_react_common_subdir(react/renderer/observers/events)
 add_react_common_subdir(react/renderer/observers/intersection)
 add_react_common_subdir(react/renderer/observers/mutation)
+add_react_common_subdir(react/renderer/observers/resize)
 add_react_common_subdir(react/renderer/textlayoutmanager)
 
 # Upstream's cxx `TextLayoutManager::measure` returns the Yoga minimum size, so
@@ -577,6 +579,7 @@ add_react_common_subdir(react/nativemodule/microtasks)
 add_react_common_subdir(react/nativemodule/idlecallbacks)
 add_react_common_subdir(react/nativemodule/intersectionobserver)
 add_react_common_subdir(react/nativemodule/mutationobserver)
+add_react_common_subdir(react/nativemodule/resizeobserver)
 add_react_common_subdir(react/nativemodule/viewtransition)
 add_react_common_subdir(react/nativemodule/webperformance)
 add_react_common_subdir(react/networking)
@@ -687,6 +690,7 @@ if(TARGET jsi AND TARGET glog)
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${REACT_COMMON_DIR}"
     "${REACT_COMMON_DIR}/callinvoker"
+    "${REACT_COMMON_DIR}/react/bridging"
     "${REACT_COMMON_DIR}/react/nativemodule/core"
     "${RN_GPUI_CXXBRIDGE_INCLUDE_DIR}")
   target_link_libraries(gpui_turbo_module_test PRIVATE jsi glog)
@@ -808,6 +812,7 @@ set(RN_GPUI_CORE_DEPS
   react_nativemodule_intersectionobserver
   react_nativemodule_microtasks
   react_nativemodule_mutationobserver
+  react_nativemodule_resizeobserver
   react_nativemodule_viewtransition
   react_nativemodule_webperformance
   react_networking
@@ -835,6 +840,7 @@ set(RN_GPUI_CORE_DEPS
   react_renderer_observers_events
   react_renderer_observers_intersection
   react_renderer_observers_mutation
+  react_renderer_observers_resize
   react_renderer_runtimescheduler
   react_renderer_scheduler
   react_renderer_telemetry

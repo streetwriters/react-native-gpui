@@ -4,6 +4,7 @@ All notable changes to `@react-native-gpui/hermes` are listed here. Each version
 
 ## Unreleased
 
+- For React Native 0.89. The engine is unchanged.
 - The engine binaries are checked against the SHA-256 digests in `package.json` before they are unpacked.
 - `compile` accepts `sourcemapOutput`. It passed the name to the compiler as another input file, which failed.
 

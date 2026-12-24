@@ -6,12 +6,12 @@ The overrides are hashed into the prebuilt archive (`scripts/prebuilt-inputs.mjs
 
 ## Yoga: the `FlexBasisAsIntrinsicSize` errata
 
-Copied from React Native 0.87.1, `packages/react-native/ReactCommon/yoga/yoga`:
+Copied from React Native 0.89.1, `packages/react-native/ReactCommon/yoga/yoga`:
 
 | File | Change |
 | --- | --- |
 | `yoga/enums/Errata.h` | `FlexBasisAsIntrinsicSize = YGErrataFlexBasisAsIntrinsicSize` |
-| `yoga/YGEnums.h` | `YGErrataFlexBasisAsIntrinsicSize = 16` in `YGErrata`. `YGErrataAll` and `YGErrataClassic` include it. |
+| `yoga/YGEnums.h` | `YGErrataFlexBasisAsIntrinsicSize = 32` in `YGErrata`. `YGErrataAll` and `YGErrataClassic` include it. |
 | `yoga/YGEnums.cpp` | `YGErrataToString` returns `flex-basis-as-intrinsic-size` for it. |
 | `yoga/algorithm/CalculateLayout.cpp` | In `computeFlexBasisForChild`, after `useResolvedFlexBasis` is computed: when the child does not have the errata, its main sizing mode is not `StretchFit`, `resolveFlexGrow() > 0`, and its basis is a percentage or resolves to 0, `useResolvedFlexBasis` is set to false so the child is measured for content. The computed basis is also recomputed on every call for a child without the errata, so the final layout uses the basis again. |
 

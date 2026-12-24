@@ -4,6 +4,13 @@ All notable changes to `@react-native-gpui/core` are listed here. Each version's
 
 ## Unreleased
 
+- Targets React Native 0.89.1 and React 19.3. React Native 0.87 is supported on the `0.87-stable` branch. See the [React Native changelog](https://github.com/facebook/react-native/releases/tag/v0.89.0) for its own changes.
+- `backgroundSize`, `backgroundPosition` and `backgroundRepeat` work without the `experimental_` prefix.
+- `PlatformColor` accepts a fallback: `PlatformColor('accent', { fallback: '#0078d4' })`.
+- `StatusBar.getVerticalBarEdgeIOS()` returns `null`.
+- Breaking: `TextInput` no longer reads `blurOnSubmit` (use `submitBehavior`), and `Button` no longer takes `hasTVPreferredFocus`, as in React Native.
+- The Loom renderer is pinned to 0.89.0-rc.4.
+- On Windows, a library with long file names builds when the project's own path is long as well. The compiler stopped with `Cannot open compiler generated file`.
 - A controlled `TextInput` shows the value JavaScript answers an edit with (upper case, a formatted number, a cleared message) instead of keeping what was typed: the edit count React Native uses to match an answer to its edit was not sent back. The caret keeps its distance from the end of the text, the text scrolls and measures itself again, and a value that arrives during a text composition waits until the composition ends.
 - Setting a `TextInput` to a text with wider characters while its caret was inside the old one no longer ends the app with `byte index is not a char boundary`.
 - A text composition ends when its input loses the focus, instead of going on in the next one.

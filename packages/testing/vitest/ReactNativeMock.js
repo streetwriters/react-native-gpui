@@ -11,9 +11,12 @@
  * it between reads. Nothing is registered by default, which is what the real
  * registry returns before the modules are installed.
  *
- * Only `TurboModuleRegistry` is exported. Anything else a module reaches for
- * would be a silent behaviour change, so it fails loudly instead.
+ * Only `TurboModuleRegistry` and `ReactNativeVersion` are exported. Anything else
+ * a module reaches for would be a silent behaviour change, so it fails loudly
+ * instead.
  */
+import reactNativePackage from 'react-native/package.json';
+
 function lookup(name) {
   return globalThis.__rnGpuiTestTurboModules?.get(name) ?? null;
 }
@@ -29,11 +32,17 @@ export const TurboModuleRegistry = {
   },
 };
 
+const [release, prerelease = null] = reactNativePackage.version.split('-', 2);
+const [major, minor, patch] = release.split('.').map(Number);
+
+export const ReactNativeVersion = { major, minor, patch, prerelease };
+
 export default new Proxy(
   {},
   {
     get(_target, property) {
       if (property === 'TurboModuleRegistry') return TurboModuleRegistry;
+      if (property === 'ReactNativeVersion') return ReactNativeVersion;
       if (property === '__esModule') return true;
       throw new Error(
         `the react-native mock has no export '${String(property)}'; ` +

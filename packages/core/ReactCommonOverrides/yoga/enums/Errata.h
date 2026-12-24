@@ -21,6 +21,7 @@ enum class Errata : uint32_t {
   AbsolutePositionWithoutInsetsExcludesPadding = YGErrataAbsolutePositionWithoutInsetsExcludesPadding,
   AbsolutePercentAgainstInnerSize = YGErrataAbsolutePercentAgainstInnerSize,
   MinSizeUndefinedInsteadOfAuto = YGErrataMinSizeUndefinedInsteadOfAuto,
+  FlexFirstPassUsesRunningTotals = YGErrataFlexFirstPassUsesRunningTotals,
   FlexBasisAsIntrinsicSize = YGErrataFlexBasisAsIntrinsicSize,
   All = YGErrataAll,
   Classic = YGErrataClassic,

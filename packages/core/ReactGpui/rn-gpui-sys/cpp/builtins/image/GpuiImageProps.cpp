@@ -56,7 +56,8 @@ std::string imagePropsJson(
       object["resizeMode"] = "stretch";
       break;
   }
-  object["tintColor"] = static_cast<double>(argb(props.tintColor));
+  object["tintColor"] = static_cast<double>(
+      argb(props.tintColor.value_or(facebook::react::SharedColor{})));
   object["blurRadius"] = props.blurRadius;
   if (!props.defaultSource.uri.empty()) {
     object["defaultSource"] = props.defaultSource.uri;

@@ -148,7 +148,7 @@ function main() {
   //    should work but does not: npx installs the CLI into a cache directory
   //    and runs it from there, and `init` then shells out to
   //    `npx @react-native-community/cli init`, which cannot be resolved from
-  //    that cache and exits 127 (`sh: @react-native-community/cli@^20.2.0: No
+  //    that cache and exits 127 (`sh: @react-native-community/cli@^21.1.2: No
   //    such file or directory`). Installing the CLI first and running its bin
   //    keeps the nested npx call inside a normal node_modules tree.
   //

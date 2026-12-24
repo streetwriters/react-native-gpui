@@ -62,9 +62,12 @@ TaskDispatchThread::TaskDispatchThread(
     int priorityOffset) noexcept
     : threadName_(threadName) {
 #ifdef ANDROID
-  // Attaches the thread to JVM just in case anything calls out to Java
-  thread_ = std::thread([&]() {
-    facebook::jni::ThreadScope::WithClassLoader([&]() {
+  // Attaches the thread to JVM just in case anything calls out to Java.
+  // Capture priorityOffset by value: it is a constructor parameter whose
+  // storage dies when the constructor returns, and the thread body reads it
+  // asynchronously.
+  thread_ = std::thread([this, priorityOffset]() {
+    facebook::jni::ThreadScope::WithClassLoader([this, priorityOffset]() {
       int result = setpriority(
           PRIO_PROCESS,
           static_cast<pid_t>(::syscall(SYS_gettid)),
@@ -82,18 +85,15 @@ TaskDispatchThread::TaskDispatchThread(
 #else
   thread_ = std::thread(&TaskDispatchThread::loop, this);
 #endif
+  threadId_ = thread_.get_id();
 }
 
 TaskDispatchThread::~TaskDispatchThread() noexcept {
   quit();
-
-  if (thread_.joinable()) {
-    thread_.join();
-  }
 }
 
 bool TaskDispatchThread::isOnThread() noexcept {
-  return std::this_thread::get_id() == thread_.get_id();
+  return !loopStopped_ && std::this_thread::get_id() == threadId_;
 }
 
 bool TaskDispatchThread::isRunning() noexcept {
@@ -103,12 +103,13 @@ bool TaskDispatchThread::isRunning() noexcept {
 void TaskDispatchThread::runAsync(
     TaskFn&& task,
     std::chrono::milliseconds delayMs) noexcept {
+  auto ownedTask = std::make_unique<TaskFn>(std::move(task));
   std::lock_guard<std::mutex> guard(mutex_);
   if (!running_) {
     return;
   }
   auto dispatchTime = std::chrono::steady_clock::now() + delayMs;
-  queue_.emplace(dispatchTime, nextSequence_++, std::move(task));
+  queue_.emplace(dispatchTime, nextSequence_++, std::move(ownedTask));
   loopCv_.notify_one();
 }
 
@@ -129,68 +130,66 @@ void TaskDispatchThread::runSync(TaskFn&& task) noexcept {
   promise->get_future().wait();
 }
 
-void TaskDispatchThread::quit() noexcept {
+void TaskDispatchThread::cancelPendingTasks() noexcept {
+  std::priority_queue<Task> discarded;
   {
-    /*
-      We should hold lock even when changing atomic variable to correctly
-      publish the modificatino to the waiting thread
-      from: https://en.cppreference.com/w/cpp/thread/condition_variable.html
-    */
-    std::unique_lock<std::mutex> lock(mutex_);
-    if (!running_.exchange(false)) {
-      return;
+    std::lock_guard<std::mutex> lock(mutex_);
+    queue_.swap(discarded);
+  }
+  loopCv_.notify_one();
+}
+
+void TaskDispatchThread::quit() noexcept {
+  const bool onThread = isOnThread();
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    running_ = false;
+  }
+  loopCv_.notify_one();
+  if (!onThread) {
+    {
+      std::lock_guard<std::mutex> lock(joinMutex_);
+      if (thread_.joinable()) {
+        thread_.join();
+      }
     }
   }
-
-  loopCv_.notify_one();
-  if (!isOnThread()) {
-    loopStoppedPromise_.get_future().wait();
-  }
+  cancelPendingTasks();
 }
 
 void TaskDispatchThread::loop() noexcept {
   if (!threadName_.empty()) {
     folly::setThreadName(threadName_);
   }
+  std::unique_lock<std::mutex> lock(mutex_);
   while (running_) {
-    std::unique_lock<std::mutex> lock(mutex_);
     loopCv_.wait(lock, [&]() { return !running_ || !queue_.empty(); });
-
-    while (!queue_.empty()) {
-      const auto dispatchTime = queue_.top().dispatchTime;
-      auto now = std::chrono::steady_clock::now();
-
-      if (running_) {
-        if (dispatchTime > now) {
-          // Wait until the scheduled task time, if delayed
+    if (!running_) {
+      break;
+    }
+    const auto dispatchTime = queue_.top().dispatchTime;
+    if (const auto now = std::chrono::steady_clock::now();
+        dispatchTime > now) {
 #ifdef _WIN32
-          const PreciseWait precise(dispatchTime - now);
+      const PreciseWait precise(dispatchTime - now);
 #endif
-          loopCv_.wait_until(lock, dispatchTime);
-          continue;
-        }
-      } else {
-        // Shutting down, skip all the remaining tasks
-        queue_ = {};
-        break;
-      }
-
-      // We should check whether the task thread is still running at this
-      // point (which may not anymore be the case since the previous check)
-      // Taken off the queue first: another task can become the earliest while
-      // this one runs.
-      auto fn = queue_.top().fn;
+      loopCv_.wait_until(lock, dispatchTime, [this, dispatchTime]() {
+        return !running_ || queue_.empty() ||
+            queue_.top().dispatchTime != dispatchTime;
+      });
+      continue;
+    }
+    {
+      auto fn = std::move(queue_.top().fn);
       queue_.pop();
+      lock.unlock();
       if (running_) {
-        lock.unlock();
-        fn();
-        fn = nullptr;
-        lock.lock();
+        (*fn)();
       }
     }
+    lock.lock();
   }
-
-  loopStoppedPromise_.set_value();
+  loopStopped_ = true;
 }
 
 } //  namespace facebook::react

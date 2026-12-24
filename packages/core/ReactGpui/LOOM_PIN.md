@@ -5,9 +5,9 @@ The [Loom](https://github.com/ammarahm-ed/Loom) renderer is not on npm, so we pi
 ## Pinned
 
 - Repository: https://github.com/ammarahm-ed/Loom
-- Branch: `0.87-stable`
-- Commit: `f89ca4d81ab2ad3756d91d4dae73fd7e79967a7d`, `packages/react-native-loom` 0.87.0, for React Native 0.87.1
-- Archive: `https://codeload.github.com/ammarahm-ed/Loom/tar.gz/<commit>`, SHA-256 `d99dcbe242f0c6f8d0a60c55f52387c7fb237ef947c660e4d87f311131223df8`
+- Branch: `main`
+- Commit: `93454db11dcf2d86270fa19371c2f20ca0c9a14c`, `packages/react-native-loom` 0.89.0-rc.4, for React Native 0.89.1
+- Archive: `https://codeload.github.com/ammarahm-ed/Loom/tar.gz/<commit>`, SHA-256 `bb9c32276b01f16905e93a69ad54e4a1bc3de4219992c3c768bfd66ac1909f3a`
 
 ## How it is used
 

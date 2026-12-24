@@ -21,18 +21,24 @@ function Greeting() {
   );
 }
 
-function GreetingEdited() {
-  const [count, setCount] = useState(0);
-  return (
-    <Box
-      testID="dev-box"
-      padding={4}
-      onPress={() => setCount(value => value + 1)}
-    >
-      <Label text={`v2 count ${count}`} />
-    </Box>
-  );
+// The transform registers top-level components when the module loads, and a
+// component registers once, so this one comes from a function.
+function editGreeting() {
+  return function GreetingEdited() {
+    const [count, setCount] = useState(0);
+    return (
+      <Box
+        testID="dev-box"
+        padding={4}
+        onPress={() => setCount(value => value + 1)}
+      >
+        <Label text={`v2 count ${count}`} />
+      </Box>
+    );
+  };
 }
+
+const editedGreeting = editGreeting();
 
 Refresh?.register(Greeting, 'NativeRootDevFixture Greeting');
 
@@ -53,7 +59,7 @@ export default function NativeRootDevFixture() {
       <Pressable
         testID="dev-edit"
         onPress={() => {
-          Refresh?.register(GreetingEdited, 'NativeRootDevFixture Greeting');
+          Refresh?.register(editedGreeting, 'NativeRootDevFixture Greeting');
           Refresh?.performReactRefresh();
         }}
       >

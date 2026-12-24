@@ -2,6 +2,11 @@
 
 All notable changes to `@react-native-gpui/testing` are listed here. Each version's section becomes the notes of its GitHub release.
 
+## Unreleased
+
+- For React Native 0.89.
+- The unit test mock of `react-native` exports `ReactNativeVersion`.
+
 ## 0.87.0-alpha.4 - 2026-11-30
 
 - Published from CI through npm trusted publishing (OIDC) instead of an npm token.

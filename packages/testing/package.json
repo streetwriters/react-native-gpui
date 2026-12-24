@@ -1,6 +1,6 @@
 {
   "name": "@react-native-gpui/testing",
-  "version": "0.87.0-alpha.4",
+  "version": "0.89.0-alpha.0",
   "description": "Test presets and desktop test-driver client for React Native GPUI",
   "license": "MIT",
   "repository": {
@@ -33,8 +33,8 @@
     }
   },
   "peerDependencies": {
-    "react": "19.2.3",
-    "react-native": "0.87.x",
+    "react": "19.3.0",
+    "react-native": "0.89.x",
     "vitest": ">=3"
   },
   "peerDependenciesMeta": {

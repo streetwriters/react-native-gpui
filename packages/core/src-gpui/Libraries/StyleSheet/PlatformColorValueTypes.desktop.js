@@ -6,9 +6,12 @@
 import type { ProcessedColorValue } from './processColor';
 import type { ColorValue, NativeColorValue } from './StyleSheet';
 
+import parsePlatformColorArgs from './parsePlatformColorArgs';
+
 /** The actual type of the opaque NativeColorValue on desktop. */
 type LocalNativeColorValue = {
   semantic?: Array<string>,
+  fallback?: string,
   dynamic?: {
     light: ?(ColorValue | ProcessedColorValue),
     dark: ?(ColorValue | ProcessedColorValue),
@@ -19,8 +22,8 @@ type LocalNativeColorValue = {
 
 // Light and dark values for the system colors apps ask for by name: the AppKit
 // and UIKit semantic names, the Windows theme resources and the GTK ones.
-// A name that is not listed here resolves to the next name given, or to
-// transparent.
+// A name that is not listed here resolves to the next name given, then to the
+// fallback, or to transparent.
 const SYSTEM_COLORS: { [string]: [string, string] } = {
   label: ['#000000', '#ffffff'],
   labelColor: ['#000000', '#ffffff'],
@@ -124,9 +127,14 @@ const SYSTEM_COLORS: { [string]: [string, string] } = {
   error_color: ['#c01c28', '#ff7b63'],
 };
 
-export const PlatformColor = (...names: Array<string>): NativeColorValue => {
+export const PlatformColor = (
+  ...args: Array<string | { fallback: string }>
+): NativeColorValue => {
+  const { names, fallback } = parsePlatformColorArgs(args);
+  const color: LocalNativeColorValue =
+    fallback == null ? { semantic: names } : { semantic: names, fallback };
   // $FlowExpectedError[incompatible-type] LocalNativeColorValue is the desktop LocalNativeColorValue type
-  return { semantic: names } as LocalNativeColorValue;
+  return color as LocalNativeColorValue;
 };
 
 export type DynamicColorIOSTuplePrivate = {
@@ -180,7 +188,7 @@ export const processColorObject = (
         return processColor(pair[dark ? 1 : 0]);
       }
     }
-    return processColor('transparent');
+    return processColor(value.fallback ?? 'transparent');
   }
   if (value.dynamic != null) {
     const dark = isDark();

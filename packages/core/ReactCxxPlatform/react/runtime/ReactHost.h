@@ -9,11 +9,11 @@
 
 #include "ReactInstanceConfig.h"
 
+#include <React/CallInvoker.h>
+#include <React/NativeModuleCore.h>
 #include <utility>
 #include <optional>
 #include <mutex>
-#include <ReactCommon/CallInvoker.h>
-#include <ReactCommon/TurboModule.h>
 #include <cxxreact/MessageQueueThread.h>
 #include <react/logging/DefaultLogger.h>
 #include <react/nativemodule/JavaScriptModule.h>

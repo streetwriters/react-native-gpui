@@ -407,6 +407,9 @@ const std::unordered_map<std::string_view, Handler>& handlers() {
       {"backgroundColor", &setBackgroundColor},
       {"backgroundImage", &setBackgroundImage},
       {"experimental_backgroundImage", &setBackgroundImage},
+      {"backgroundSize", &setBackgroundSize},
+      {"backgroundPosition", &setBackgroundPosition},
+      {"backgroundRepeat", &setBackgroundRepeat},
       {"experimental_backgroundSize", &setBackgroundSize},
       {"experimental_backgroundPosition", &setBackgroundPosition},
       {"experimental_backgroundRepeat", &setBackgroundRepeat},
@@ -548,8 +551,8 @@ void finishAccessibility(ParseState& state) {
     const auto& accessibilityState = *state.accessibilityState;
     view.accessibility_disabled =
         accessibilityState.disabled || view.accessibility_disabled;
-    view.accessibility_selected =
-        accessibilityState.selected || view.accessibility_selected;
+    view.accessibility_selected = accessibilityState.selected.value_or(false) ||
+        view.accessibility_selected;
     view.accessibility_busy = accessibilityState.busy;
     switch (accessibilityState.checked) {
       case AccessibilityState::Unchecked:

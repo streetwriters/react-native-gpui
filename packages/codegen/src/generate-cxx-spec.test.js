@@ -142,18 +142,12 @@ test('maps an ArrayBuffer to bytes it owns, in arguments and results', () => {
         'record(value: ArrayBuffer): void;',
       )
       .replace(
-        'readonly onProgress: CodegenTypes.EventEmitter<number>;',
-        'readonly onProgress: CodegenTypes.EventEmitter<ArrayBuffer>;',
-      )
-      .replace(
         'greet(name: string): string;',
         'greet(name: string): ArrayBuffer;',
       ),
   );
   expect(header).toContain('void record(std::vector<uint8_t> value);');
   expect(header).toContain('std::vector<uint8_t> greet(');
-  expect(header).toContain('void emitOnProgress(V value)');
-  expect(header).toContain('supportsToJs<V, std::vector<uint8_t>>');
 });
 
 test('names the method or event emitter a failing type came from', () => {

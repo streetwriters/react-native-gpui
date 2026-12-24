@@ -15,7 +15,7 @@ const packageRoot = path.resolve(__dirname, '../../..');
 const platformPackage = require(path.join(packageRoot, 'package.json'));
 const expectedVersion = platformPackage.peerDependencies['react-native'];
 const reactNativePackage = require(path.join(reactNativeDir, 'package.json'));
-// The peer range is a minor (`0.87.x`): the generated spec is stable across its
+// The peer range is a minor (`0.89.x`): the generated spec is stable across its
 // patch releases.
 const expectedMinor = /^(\d+\.\d+)\.x$/u.exec(expectedVersion)?.[1];
 const installedMinor = /^(\d+\.\d+)\./u.exec(reactNativePackage.version)?.[1];

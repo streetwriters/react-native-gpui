@@ -36,7 +36,7 @@ To add desktop to an existing React Native app, run `npx react-native init-deskt
 
 ## Status
 
-Alpha. It targets React Native 0.87. Expect rough edges, and please [report issues](https://github.com/streetwriters/react-native-gpui/issues).
+Alpha. It targets React Native 0.89. Expect rough edges, and please [report issues](https://github.com/streetwriters/react-native-gpui/issues).
 
 ## License
 

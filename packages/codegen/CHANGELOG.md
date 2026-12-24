@@ -2,6 +2,11 @@
 
 All notable changes to `@react-native-gpui/codegen` are listed here. Each version's section becomes the notes of its GitHub release.
 
+## Unreleased
+
+- Breaking: an event emitter of a module spec cannot have an `ArrayBuffer` payload, as in React Native 0.89.
+- Uses `@react-native/codegen` 0.89.1.
+
 ## 0.87.0-alpha.3 - 2026-11-30
 
 - Published from CI through npm trusted publishing (OIDC) instead of an npm token.

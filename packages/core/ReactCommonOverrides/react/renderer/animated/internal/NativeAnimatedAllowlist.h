@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <react/cxxstableapi/PrivateGuard.h>
+
 #include <string>
 #include <unordered_set>
 
@@ -23,6 +25,7 @@ inline const std::unordered_set<std::string> &getDirectManipulationAllowlist()
       "backgroundColor",
       "color",
       "opacity",
+      "filter",
       "transform",
       /* legacy android transform properties */
       "scaleX",

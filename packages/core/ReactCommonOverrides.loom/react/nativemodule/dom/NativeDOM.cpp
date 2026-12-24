@@ -11,6 +11,7 @@
 #include <react/renderer/dom/DOM.h>
 #include <react/renderer/uimanager/PointerEventsProcessor.h>
 #include <react/renderer/uimanager/UIManagerBinding.h>
+#include <react/renderer/uimanager/consistency/ShadowTreeRevisionProvider.h>
 
 #if LOOM_RENDERER
 #include <react/renderer/loom/binding/LoomBinding.h>
@@ -28,7 +29,10 @@ class LoomNativeDOM final : public TurboModule {
   explicit LoomNativeDOM(std::shared_ptr<CallInvoker> jsInvoker)
       : TurboModule("NativeDOMCxx", std::move(jsInvoker)) {}
 
-  jsi::Value get(jsi::Runtime& rt, const jsi::PropNameID& name) override {
+  // `create`, not `get`: TurboModule::get caches what `create` returns on the module's JS object, so
+  // each method's host function is made once. Overriding `get` made a new one on every property read
+  // (every `NativeDOM.parentNode`, `contains`, `isConnected` an event dispatch does).
+  jsi::Value create(jsi::Runtime& rt, const jsi::PropNameID& name) override {
     const auto method = name.utf8(rt);
     const auto argCount =
         method == "measureLayout"
@@ -45,13 +49,12 @@ class LoomNativeDOM final : public TurboModule {
         rt,
         name,
         argCount,
-        [method](
+        [this, method](
             jsi::Runtime& runtime,
             const jsi::Value&,
             const jsi::Value* arguments,
             size_t count) -> jsi::Value {
-          auto binding = UIManagerBinding::getBinding(runtime);
-          auto* direct = dynamic_cast<LoomBinding*>(binding.get());
+          auto direct = binding(runtime);
           if (direct == nullptr) {
             throw jsi::JSError(
                 runtime,
@@ -60,6 +63,20 @@ class LoomNativeDOM final : public TurboModule {
           return direct->getDirectDOM(runtime, method, arguments, count);
         });
   }
+
+ private:
+  // The runtime's binding, resolved once (a global read and a host-object cast) and kept while it lives.
+  // Only the JS thread calls these functions, so no lock.
+  std::shared_ptr<LoomBinding> binding(jsi::Runtime& runtime) {
+    if (auto cached = binding_.lock()) {
+      return cached;
+    }
+    auto resolved = std::dynamic_pointer_cast<LoomBinding>(UIManagerBinding::getBinding(runtime));
+    binding_ = resolved;
+    return resolved;
+  }
+
+  std::weak_ptr<LoomBinding> binding_;
 };
 } // namespace
 } // namespace facebook::react
@@ -181,7 +198,7 @@ double NativeDOM::compareDocumentPosition(
 
       if (isRootShadowNode(*otherShadowNode)) {
         // If the other is a root node, we just need to check if it is its
-        // `documentElement`
+        // documentElement
         return (surfaceId == otherShadowNode->getSurfaceId())
             ? dom::DOCUMENT_POSITION_CONTAINED_BY |
                 dom::DOCUMENT_POSITION_FOLLOWING

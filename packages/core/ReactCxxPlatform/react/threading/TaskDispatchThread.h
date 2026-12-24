@@ -7,10 +7,13 @@
 
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <functional>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <queue>
 #include <thread>
@@ -42,6 +45,8 @@ class TaskDispatchThread {
   /** Add task to the queue and wait until it has completed. */
   void runSync(TaskFn &&task) noexcept;
 
+  void cancelPendingTasks() noexcept;
+
   /** Shut down and clean up the thread. */
   void quit() noexcept;
 
@@ -50,9 +55,10 @@ class TaskDispatchThread {
     TimePoint dispatchTime;
     // Tasks due at the same time run in the order they were added.
     uint64_t sequence;
-    TaskFn fn;
+    // Moving the callback must preserve the heap's deadline ordering key.
+    mutable std::unique_ptr<TaskFn> fn;
 
-    Task(TimePoint dispatchTime, uint64_t sequence, TaskFn &&fn)
+    Task(TimePoint dispatchTime, uint64_t sequence, std::unique_ptr<TaskFn> &&fn)
         : dispatchTime(dispatchTime), sequence(sequence), fn(std::move(fn))
     {
     }
@@ -60,7 +66,8 @@ class TaskDispatchThread {
     bool operator<(const Task &other) const
     {
       // Have the earliest tasks be at the front of the queue.
-      return dispatchTime != other.dispatchTime ? dispatchTime > other.dispatchTime : sequence > other.sequence;
+      return dispatchTime != other.dispatchTime ? dispatchTime > other.dispatchTime
+                                                : sequence > other.sequence;
     }
   };
 
@@ -73,8 +80,10 @@ class TaskDispatchThread {
   std::atomic<bool> running_{true};
   std::string threadName_;
   std::thread thread_;
+  std::thread::id threadId_;
+  std::mutex joinMutex_;
 
-  std::promise<void> loopStoppedPromise_;
+  std::atomic<bool> loopStopped_{false};
 };
 
 } // namespace facebook::react

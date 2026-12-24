@@ -282,6 +282,12 @@ class GpuiAccessibilityManagerModule final
     onSuccess(false);
 #endif
   }
+  void getCurrentShowBordersState(
+      jsi::Runtime& /*runtime*/,
+      AsyncCallback<bool> onSuccess,
+      AsyncCallback<jsi::Value> /*onError*/) {
+    onSuccess(false);
+  }
   void getCurrentVoiceOverState(
       jsi::Runtime& /*runtime*/,
       AsyncCallback<bool> onSuccess,
