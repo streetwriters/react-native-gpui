@@ -1823,7 +1823,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
                 .get_or_insert_with(Default::default)
                 .appears_transparent = true;
         }
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
         let opens_hidden = !window_options.show;
         crate::app_hooks::run_app_init(cx);
         let window = crate::app_hooks::open_root_window(cx, window_options, {
