@@ -10,6 +10,9 @@ const SOURCES: Record<string, ImageSourcePropType> = {
   once: file('once.png'),
   flaky: file('flaky.png'),
   private: { ...file('private.png'), headers: { Authorization: 'token é' } },
+  kept: file('kept.png'),
+  checked: file('checked.png'),
+  unstored: file('unstored.png'),
   densities: [
     { ...file('at-1x.png'), width: 40, height: 40, scale: 1 },
     { ...file('at-2x.png'), width: 40, height: 40, scale: 2 },

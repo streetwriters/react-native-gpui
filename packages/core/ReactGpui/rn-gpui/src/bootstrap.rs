@@ -1509,6 +1509,7 @@ pub fn run_with(mut config: DesktopAppConfig) {
     // Before any request can arrive: the C++ bridge reports completions through
     // this handler, and it is registered once.
     crate::http_client::install();
+    crate::http_cache::install(&config.app_id);
     // The real platform's application loop, or the headless test platform's
     // (see `headless.rs`), runs the same launch.
     let launch = move |cx: &mut App| {

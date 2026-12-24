@@ -108,6 +108,14 @@ impl HttpClient for RnHttpClient {
                     return Ok(http::Response::new(AsyncBody::from_bytes(bytes.into())));
                 }
             }
+            // What headers were asked with, a login say, stays off the disk.
+            let cacheable = method == "GET" && request.headers().is_empty();
+            let cached = cacheable.then(|| crate::http_cache::get(&uri)).flatten();
+            if let Some(cached) = cached.as_ref().filter(|cached| cached.is_fresh()) {
+                return Ok(http::Response::new(AsyncBody::from_bytes(
+                    cached.body.clone().into(),
+                )));
+            }
             let headers = request
                 .headers()
                 .iter()
@@ -115,6 +123,7 @@ impl HttpClient for RnHttpClient {
                     let value = String::from_utf8_lossy(value.as_bytes());
                     format!("{}: {value}", name.as_str())
                 })
+                .chain(cached.iter().flat_map(|cached| cached.conditions()))
                 .collect::<Vec<_>>()
                 .join("\n");
 
@@ -141,7 +150,25 @@ impl HttpClient for RnHttpClient {
                 .await
                 .map_err(|_| anyhow::anyhow!("the HTTP request was dropped"))?;
             if !completed.error.is_empty() {
+                if let Some(cached) = cached.filter(|cached| cached.offline) {
+                    log::info!("{uri}: {}; using the copy on disk", completed.error);
+                    return Ok(http::Response::new(AsyncBody::from_bytes(
+                        cached.body.into(),
+                    )));
+                }
                 anyhow::bail!("{uri}: {}", completed.error);
+            }
+            match (completed.status, cached) {
+                (304, Some(cached)) => {
+                    crate::http_cache::renew(&uri, &completed.headers, &cached);
+                    return Ok(http::Response::new(AsyncBody::from_bytes(
+                        cached.body.into(),
+                    )));
+                }
+                (200, _) if cacheable => {
+                    crate::http_cache::put(&uri, &completed.headers, &completed.body);
+                }
+                _ => {}
             }
 
             let mut builder = http::Response::builder()

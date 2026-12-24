@@ -16,6 +16,7 @@ pub(crate) mod gradient;
 mod headless;
 pub(crate) mod host;
 pub mod host_component;
+pub(crate) mod http_cache;
 pub(crate) mod image_loader;
 pub(crate) mod interaction;
 pub mod native_surface;

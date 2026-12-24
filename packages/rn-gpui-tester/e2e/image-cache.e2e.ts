@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
@@ -38,16 +40,25 @@ const server = http.createServer((request, response) => {
       response.writeHead(401).end();
       return;
     }
-    response.writeHead(200, { 'content-type': 'image/png' }).end(small);
+    if (request.headers['if-none-match'] === '"one"') {
+      response.writeHead(304).end();
+      return;
+    }
+    const rules: Record<string, http.OutgoingHttpHeaders> = {
+      '/kept.png': { 'cache-control': 'max-age=3600' },
+      '/checked.png': { etag: '"one"' },
+      '/unstored.png': { 'cache-control': 'no-store', etag: '"one"' },
+    };
+    response
+      .writeHead(200, { 'content-type': 'image/png', ...rules[name] })
+      .end(small);
   }, 100);
 });
 let recovered = false;
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-gpui-image-cache-'));
 
-beforeAll(async () => {
-  await new Promise<void>(resolve =>
-    server.listen(43183, '127.0.0.1', resolve),
-  );
-  app = await launchApp({
+async function launch() {
+  const launched = await launchApp({
     bundle: path.resolve(
       'packages/rn-gpui-tester/desktop/build/test-e2e.bundle',
     ),
@@ -55,16 +66,26 @@ beforeAll(async () => {
       RN_GPUI_MODULE: 'RNGPUITester--image-cache',
       RN_GPUI_DEV_PORT: '1',
       RN_GPUI_TEST_FAKE_NATIVE_UI: '1',
+      RN_GPUI_APP_DATA_DIR: dataDir,
     },
     disableAnimations: true,
     offscreen: true,
   });
-  await app.setWindowSize(1024, 768);
+  await launched.setWindowSize(1024, 768);
+  return launched;
+}
+
+beforeAll(async () => {
+  await new Promise<void>(resolve =>
+    server.listen(43183, '127.0.0.1', resolve),
+  );
+  app = await launch();
 });
 
 afterAll(async () => {
   await app?.close();
   server.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
 async function expectDrawn() {
@@ -116,4 +137,36 @@ test('the source for the screen density is the only one loaded', async () => {
   await expectDrawn();
   expect(requests.get('/at-2x.png')).toBe(1);
   expect(requests.has('/at-1x.png')).toBe(false);
+});
+
+test('images stay on disk between launches as far as the server allows', async () => {
+  const names = ['kept', 'checked', 'unstored'];
+  const showAll = async () => {
+    for (const name of names) {
+      await app.getByTestId(`image-show-${name}`).click();
+      await desktopExpect(app.getByTestId('image-status')).toHaveText('loaded');
+      await expectDrawn();
+    }
+  };
+  const counts = () => names.map(name => requests.get(`/${name}.png`));
+  await showAll();
+  expect(counts()).toEqual([1, 1, 1]);
+  await app.close();
+  app = await launch();
+  await showAll();
+  expect(counts()).toEqual([1, 2, 2]);
+  await app.close();
+  // Without the server, only what may be kept is shown.
+  server.closeAllConnections();
+  await new Promise(resolve => server.close(resolve));
+  app = await launch();
+  app.allowErrors(/gpui::asset_cache/);
+  for (const [name, status] of [
+    ['kept', 'loaded'],
+    ['checked', 'loaded'],
+    ['unstored', 'failed'],
+  ]) {
+    await app.getByTestId(`image-show-${name}`).click();
+    await desktopExpect(app.getByTestId('image-status')).toHaveText(status);
+  }
 });
