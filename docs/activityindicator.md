@@ -3,7 +3,7 @@ id: activityindicator
 title: ActivityIndicator
 ---
 
-All upstream props work as documented in the [React Native ActivityIndicator reference](https://reactnative.dev/docs/0.87/activityindicator). This page lists only what desktop adds or changes.
+All upstream props work as documented in the [React Native ActivityIndicator reference](https://reactnative.dev/docs/0.89/activityindicator). This page lists only what desktop adds or changes.
 
 ## Desktop props
 

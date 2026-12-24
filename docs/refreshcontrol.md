@@ -3,7 +3,7 @@ id: refreshcontrol
 title: RefreshControl
 ---
 
-All upstream props work as documented in the [React Native RefreshControl reference](https://reactnative.dev/docs/0.87/refreshcontrol). This page lists only what desktop adds or changes.
+All upstream props work as documented in the [React Native RefreshControl reference](https://reactnative.dev/docs/0.89/refreshcontrol). This page lists only what desktop adds or changes.
 
 ## Desktop props
 

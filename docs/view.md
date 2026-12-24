@@ -3,7 +3,7 @@ id: view
 title: View
 ---
 
-All upstream props work as documented in the [React Native View reference](https://reactnative.dev/docs/0.87/view). This page lists only what desktop adds or changes.
+All upstream props work as documented in the [React Native View reference](https://reactnative.dev/docs/0.89/view). This page lists only what desktop adds or changes.
 
 ## Desktop props
 

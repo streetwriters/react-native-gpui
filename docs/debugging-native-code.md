@@ -79,4 +79,4 @@ A panic in a Rust module method does not stop the app. It is caught and turned i
 
 ## JavaScript and native together
 
-Native debugging and [React Native DevTools](https://reactnative.dev/docs/0.87/react-native-devtools) can run at the same time. Use DevTools for the JavaScript side of a call, and the native debugger for the Rust or C++ side.
+Native debugging and [React Native DevTools](https://reactnative.dev/docs/0.89/react-native-devtools) can run at the same time. Use DevTools for the JavaScript side of a call, and the native debugger for the Rust or C++ side.

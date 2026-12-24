@@ -3,7 +3,7 @@ id: text
 title: Text
 ---
 
-Upstream props work as documented in the [React Native Text reference](https://reactnative.dev/docs/0.87/text), except those under [Not supported yet](#not-supported-yet). This page lists only what desktop adds or changes.
+Upstream props work as documented in the [React Native Text reference](https://reactnative.dev/docs/0.89/text), except those under [Not supported yet](#not-supported-yet). This page lists only what desktop adds or changes.
 
 ## Desktop props
 

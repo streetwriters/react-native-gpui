@@ -3,7 +3,7 @@ id: scrollview
 title: ScrollView
 ---
 
-All upstream props work as documented in the [React Native ScrollView reference](https://reactnative.dev/docs/0.87/scrollview). This page lists only what desktop adds or changes.
+All upstream props work as documented in the [React Native ScrollView reference](https://reactnative.dev/docs/0.89/scrollview). This page lists only what desktop adds or changes.
 
 ## Desktop props
 

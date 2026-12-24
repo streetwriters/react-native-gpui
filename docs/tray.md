@@ -213,7 +213,7 @@ The icon, as an `<Image source>` or a path. Without one, the app's icon, else a 
 
 | Type                                                                    |
 | ----------------------------------------------------------------------- |
-| [ImageSource](https://reactnative.dev/docs/0.87/image#source) or string |
+| [ImageSource](https://reactnative.dev/docs/0.89/image#source) or string |
 
 ---
 

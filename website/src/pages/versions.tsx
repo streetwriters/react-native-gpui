@@ -9,26 +9,23 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import Layout from '@theme/Layout';
 
 import versions from '../../versions.json';
+import { CURRENT_DOCS_VERSION } from '../reactNativeVersion';
 
 const repository = 'https://github.com/streetwriters/react-native-gpui';
 
 const VersionItem = ({ version }: { version: string }) => {
-  const isNext = version === 'next';
   const documentationUrl = useBaseUrl(
-    `/docs/${isNext ? 'next/' : version === versions[0] ? '' : version + '/'}getting-started`,
+    `/docs/${version === CURRENT_DOCS_VERSION ? '' : version + '/'}getting-started`,
   );
-  const releaseNotesUrl = isNext
-    ? `${repository}/commits/main`
-    : `${repository}/releases`;
 
   return (
     <tr>
-      <th>{isNext ? 'main' : version}</th>
+      <th>{version}</th>
       <td>
         <a href={documentationUrl}>Documentation</a>
       </td>
       <td>
-        <a href={releaseNotesUrl}>{isNext ? 'Commits' : 'Changelog'}</a>
+        <a href={`${repository}/releases`}>Changelog</a>
       </td>
     </tr>
   );
@@ -47,8 +44,6 @@ const VersionTable = ({ items }: { items: string[] }) => (
 );
 
 const Versions = () => {
-  const [latest, ...previous] = versions;
-
   return (
     <Layout title="Versions">
       <div className="versions-page">
@@ -57,20 +52,10 @@ const Versions = () => {
           The documentation is versioned by the React Native version the desktop
           platform targets.
         </p>
-        <h2>Next version (Unreleased)</h2>
-        <VersionTable items={['next']} />
-        {latest && (
-          <>
-            <h2>Latest version</h2>
-            <VersionTable items={[latest]} />
-          </>
-        )}
-        {previous.length > 0 && (
-          <>
-            <h2>Previous versions</h2>
-            <VersionTable items={previous} />
-          </>
-        )}
+        <h2>Latest version</h2>
+        <VersionTable items={[CURRENT_DOCS_VERSION]} />
+        <h2>Previous versions</h2>
+        <VersionTable items={versions} />
       </div>
     </Layout>
   );

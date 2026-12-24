@@ -4,7 +4,7 @@ title: Accessibility
 description: Create desktop apps accessible to assistive technology with React Native's suite of accessibility APIs.
 ---
 
-All upstream accessibility props and actions work as documented in the [React Native accessibility guide](https://reactnative.dev/docs/0.87/accessibility). This page lists only what is different on desktop.
+All upstream accessibility props and actions work as documented in the [React Native accessibility guide](https://reactnative.dev/docs/0.89/accessibility). This page lists only what is different on desktop.
 
 react-native-gpui describes your app to the operating system as an accessibility tree, read by VoiceOver on macOS, Narrator on Windows and Orca on Linux. Every view with the right props becomes a node of that tree, with a role, a label, a state and actions.
 

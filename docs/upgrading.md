@@ -9,7 +9,7 @@ react-native-gpui tracks one React Native version at a time. Each release of `@r
 
 | Package                         | Follows                                                  |
 | ------------------------------- | -------------------------------------------------------- |
-| `@react-native-gpui/core`       | An exact `react-native` version, such as `0.87.1`.       |
+| `@react-native-gpui/core`       | An exact `react-native` version, such as `0.89.1`.       |
 | `@react-native-gpui/*` adapters | The upstream library's version series, such as `5.10.x`. |
 | `@react-native-gpui/hermes`     | One pinned Hermes commit.                                |
 

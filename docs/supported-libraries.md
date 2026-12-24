@@ -8,10 +8,10 @@ These libraries work on desktop with their own JavaScript API unchanged. Install
 | Library                                     | Desktop package                          | Targets                                                        |
 | ------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------- |
 | `react-native-safe-area-context`            | `@react-native-gpui/safe-area-context`   | `5.10.x`                                                       |
-| `react-native-gesture-handler`              | `@react-native-gpui/gesture-handler`     | `3.3.x`, with Reanimated `4.7.x` and Worklets `0.13.x`         |
+| `react-native-gesture-handler`              | `@react-native-gpui/gesture-handler`     | `3.3.x`, with Reanimated `4.9.x` and Worklets `0.15.x`         |
 | `react-native-screens`                      | `@react-native-gpui/screens`             | `4.28.x`                                                       |
-| `react-native-reanimated`                   | `@react-native-gpui/reanimated`          | `4.7.x`, with Worklets `0.13.x`                                |
-| `react-native-worklets`                     | `@react-native-gpui/worklets`            | `0.13.x`                                                       |
+| `react-native-reanimated`                   | `@react-native-gpui/reanimated`          | `4.9.x`, with Worklets `0.15.x`                                |
+| `react-native-worklets`                     | `@react-native-gpui/worklets`            | `0.15.x`                                                       |
 | `react-native-svg`                          | `@react-native-gpui/svg`                 | `15.15.x`                                                      |
 | `@react-native-vector-icons/*`              | `@react-native-gpui/vector-icons`        | Icon fonts rasterized by the desktop shell                     |
 | `react-native-nitro-modules`                | `@react-native-gpui/nitro-modules`       | `0.37.x`, Nitro Modules and Nitro Views written in C++         |

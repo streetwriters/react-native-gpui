@@ -66,7 +66,7 @@ The thumb's colour. An alpha channel makes it translucent.
 
 | Type                                              |
 | ------------------------------------------------- |
-| [color](https://reactnative.dev/docs/0.87/colors) |
+| [color](https://reactnative.dev/docs/0.89/colors) |
 
 ---
 
@@ -86,7 +86,7 @@ The strip behind the thumb. No track is drawn when unset.
 
 | Type                                              |
 | ------------------------------------------------- |
-| [color](https://reactnative.dev/docs/0.87/colors) |
+| [color](https://reactnative.dev/docs/0.89/colors) |
 
 ---
 

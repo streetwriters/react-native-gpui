@@ -3,7 +3,7 @@ id: components-and-apis
 title: Core Components and APIs
 ---
 
-The core components and APIs of React Native work on desktop as documented in the [React Native reference](https://reactnative.dev/docs/0.87/components-and-apis). [Platform support](platform-support) lists what is supported, partial or not supported on desktop, with a note for each.
+The core components and APIs of React Native work on desktop as documented in the [React Native reference](https://reactnative.dev/docs/0.89/components-and-apis). [Platform support](platform-support) lists what is supported, partial or not supported on desktop, with a note for each.
 
 ## Desktop Components and APIs
 

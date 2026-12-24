@@ -3,7 +3,7 @@ id: security
 title: Security
 ---
 
-React Native's [security guide](https://reactnative.dev/docs/0.87/security) applies to desktop apps. This page lists what is different on desktop.
+React Native's [security guide](https://reactnative.dev/docs/0.89/security) applies to desktop apps. This page lists what is different on desktop.
 
 ## Secure storage
 

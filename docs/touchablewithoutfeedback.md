@@ -3,7 +3,7 @@ id: touchablewithoutfeedback
 title: TouchableWithoutFeedback
 ---
 
-All upstream props work as documented in the [React Native TouchableWithoutFeedback reference](https://reactnative.dev/docs/0.87/touchablewithoutfeedback). This page lists only what desktop adds or changes.
+All upstream props work as documented in the [React Native TouchableWithoutFeedback reference](https://reactnative.dev/docs/0.89/touchablewithoutfeedback). This page lists only what desktop adds or changes.
 
 ## Desktop props
 

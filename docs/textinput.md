@@ -3,7 +3,7 @@ id: textinput
 title: TextInput
 ---
 
-Upstream props work as documented in the [React Native TextInput reference](https://reactnative.dev/docs/0.87/textinput). This page lists only what desktop adds or changes.
+Upstream props work as documented in the [React Native TextInput reference](https://reactnative.dev/docs/0.89/textinput). This page lists only what desktop adds or changes.
 
 ## Desktop props
 

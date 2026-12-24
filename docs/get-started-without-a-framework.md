@@ -43,7 +43,7 @@ If everything is set up correctly, you should see your new app in a window short
 Now that you have successfully run the app, let's modify it.
 
 - Open `App.tsx` in your text editor of choice and edit some lines.
-- The application should reload automatically once you save your changes. This is thanks to [Fast Refresh](https://reactnative.dev/docs/0.87/fast-refresh).
+- The application should reload automatically once you save your changes. This is thanks to [Fast Refresh](https://reactnative.dev/docs/0.89/fast-refresh).
 
 ### That's it!
 

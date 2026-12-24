@@ -19,7 +19,7 @@ Mouse buttons use the W3C numbering:
 
 The left button is a press. It drives React Native's responder system, so `Pressable`, `Button` and the `Touchable` components react to it, and the touch events (`onTouchStart`, `onTouchMove`, `onTouchEnd`) fire.
 
-The other buttons never start a press: a right click does not make a `Pressable` fire `onPress`. They are only reported by the pointer events below. A right click also opens a [context menu](desktop-context-menus), and the back button fires [`BackHandler`](https://reactnative.dev/docs/0.87/backhandler).
+The other buttons never start a press: a right click does not make a `Pressable` fire `onPress`. They are only reported by the pointer events below. A right click also opens a [context menu](desktop-context-menus), and the back button fires [`BackHandler`](https://reactnative.dev/docs/0.89/backhandler).
 
 ## Pointer events
 

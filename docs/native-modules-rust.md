@@ -59,6 +59,8 @@ Method names are converted to `snake_case`: `readFile` becomes `read_file`. Name
 
 `Value` is a JavaScript value detached from the runtime: `Null`, `Bool`, `Number`, `String`, `Buffer`, `Array`, `Object` or `Callback`. Types you define implement `FromValue` and `IntoValue`, and so can your own.
 
+An event cannot carry an `ArrayBuffer`; return one from a method instead.
+
 A conversion error names where it happened, for example `NativeFixture.summarize: argument 1 (options).label`, and reaches JavaScript as an error.
 
 ## Methods and threads

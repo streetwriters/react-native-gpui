@@ -23,16 +23,16 @@ The menu is available in debug builds, and is turned off in release builds. To c
 | Item                     | Action                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Reload                   | Reloads the JavaScript bundle.                                                                              |
-| Open DevTools            | Opens [React Native DevTools](https://reactnative.dev/docs/0.87/react-native-devtools) for the running app. |
+| Open DevTools            | Opens [React Native DevTools](https://reactnative.dev/docs/0.89/react-native-devtools) for the running app. |
 | Toggle Element Inspector | Shows or hides the Element Inspector, to inspect the views under the pointer.                               |
 | Toggle Perf Monitor      | Shows or hides the [Perf Monitor](#performance-monitor).                                                    |
-| Fast Refresh             | Turns [Fast Refresh](https://reactnative.dev/docs/0.87/fast-refresh) on or off.                             |
+| Fast Refresh             | Turns [Fast Refresh](https://reactnative.dev/docs/0.89/fast-refresh) on or off.                             |
 
 The menu also lets you change **where the app loads its bundle from**. Choose **Configure Bundler**, enter the Metro server as `host:port`, and press Enter: the app reloads from it.
 
 ## Opening DevTools
 
-[React Native DevTools](https://reactnative.dev/docs/0.87/react-native-devtools) is our built-in debugger for React Native. It allows you to inspect and understand how your JavaScript code is running, similar to a web browser.
+[React Native DevTools](https://reactnative.dev/docs/0.89/react-native-devtools) is our built-in debugger for React Native. It allows you to inspect and understand how your JavaScript code is running, similar to a web browser.
 
 To open DevTools, either:
 
@@ -43,7 +43,7 @@ On first launch, DevTools will open to a welcome panel, along with an open conso
 
 ![React Native DevTools attached to the app, showing a console error](/docs/assets/desktop-devtools.png)
 
-Learn more in our [React Native DevTools guide](https://reactnative.dev/docs/0.87/react-native-devtools).
+Learn more in our [React Native DevTools guide](https://reactnative.dev/docs/0.89/react-native-devtools).
 
 ## LogBox
 
@@ -101,7 +101,7 @@ LogBox.ignoreLogs([
 
 :::note
 
-LogBox will treat certain errors from React as warnings, which will mean they don't display as an in-app error notification. Advanced users can change this behaviour by customising LogBox's warning filter using [`LogBoxData.setWarningFilter()`](https://github.com/react/react-native/blob/v0.87.1/packages/react-native/Libraries/LogBox/Data/LogBoxData.js#L351).
+LogBox will treat certain errors from React as warnings, which will mean they don't display as an in-app error notification. Advanced users can change this behaviour by customising LogBox's warning filter using [`LogBoxData.setWarningFilter()`](https://github.com/react/react-native/blob/v0.89.1/packages/react-native/Libraries/LogBox/Data/LogBoxData.js#L351).
 
 :::
 

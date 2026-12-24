@@ -3,7 +3,7 @@ id: libraries
 title: Using Libraries
 ---
 
-Finding and installing libraries works as described in React Native's [Using Libraries](https://reactnative.dev/docs/0.87/libraries). This page lists only what is different on desktop.
+Finding and installing libraries works as described in React Native's [Using Libraries](https://reactnative.dev/docs/0.89/libraries). This page lists only what is different on desktop.
 
 ## Which libraries work
 

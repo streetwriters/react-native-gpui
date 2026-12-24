@@ -9,7 +9,7 @@ import type * as PluginContentDocs from '@docusaurus/plugin-content-docs';
 import type * as Preset from '@docusaurus/preset-classic';
 import type { Config } from '@docusaurus/types';
 
-import versions from './versions.json';
+import { CURRENT_DOCS_VERSION } from './src/reactNativeVersion';
 import prismThemeDark from './core/PrismThemeDark';
 import prismThemeLight from './core/PrismThemeLight';
 
@@ -18,7 +18,6 @@ import remarkBaseUrl from './plugins/remark-base-url.mjs';
 
 const baseUrl = '/react-native-gpui/';
 const repository = 'https://github.com/streetwriters/react-native-gpui';
-const lastVersion = versions[0];
 const copyright = `Documentation adapted from the <a href="https://reactnative.dev">React Native documentation</a>, © Meta Platforms, Inc., licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes were made. Not affiliated with or endorsed by Meta.`;
 
 const commonDocsOptions: PluginContentDocs.Options = {
@@ -26,11 +25,14 @@ const commonDocsOptions: PluginContentDocs.Options = {
   breadcrumbs: false,
   showLastUpdateAuthor: false,
   showLastUpdateTime: true,
-  editUrl: ({ docPath }) =>
+  editUrl: ({ version, docPath }) =>
     JSON.stringify([
       {
         label: 'Edit this page',
-        href: `${repository}/edit/main/docs/${docPath}`,
+        href:
+          version === 'current'
+            ? `${repository}/edit/main/docs/${docPath}`
+            : `${repository}/edit/main/website/versioned_docs/version-${version}/${docPath}`,
       },
     ]),
   remarkPlugins: [remarkCodeblockLanguageTitle, [remarkBaseUrl, { baseUrl }]],
@@ -91,11 +93,12 @@ const config: Config = {
             '**/*.test.{js,jsx,ts,tsx}',
             '**/__tests__/**',
           ],
-          // The documentation is versioned like the packages: 0.87 is the
-          // current version, for React Native 0.87.
+          // The documentation is versioned like the packages: `docs/` is the
+          // latest version, and versions.json lists the earlier ones.
+          lastVersion: 'current',
           versions: {
-            current: { label: '0.87', badge: false },
-            ...(lastVersion ? { [lastVersion]: { badge: false } } : {}),
+            current: { label: CURRENT_DOCS_VERSION, badge: false },
+            '0.87': { banner: 'none', badge: false },
           },
           ...commonDocsOptions,
         },
@@ -193,6 +196,7 @@ const config: Config = {
             { label: 'Architecture', to: '/architecture/overview' },
           ],
         },
+        { type: 'docsVersionDropdown', position: 'right' },
         { to: '/versions', label: 'Versions', position: 'right' },
         { to: '/blog', label: 'Blog', position: 'right' },
         {

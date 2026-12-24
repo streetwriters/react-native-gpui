@@ -11,7 +11,7 @@ On desktop, Hermes is provided by the `@react-native-gpui/hermes` package. New a
 
 `@react-native-gpui/hermes` packages Hermes pinned to one commit, with the public headers and the prebuilt VM and compiler for every platform and architecture that react-native-gpui supports. It provides:
 
-- the runtime, built with the debugger, so [React Native DevTools](https://reactnative.dev/docs/0.87/react-native-devtools) can connect;
+- the runtime, built with the debugger, so [React Native DevTools](https://reactnative.dev/docs/0.89/react-native-devtools) can connect;
 - bytecode compilation for release builds;
 - [Node-API](native-modules-node-addons), for `.node` addons;
 - the Metro transform profile that Hermes needs.

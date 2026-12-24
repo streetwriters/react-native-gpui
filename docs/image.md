@@ -3,7 +3,7 @@ id: image
 title: Image
 ---
 
-Upstream props work as documented in the [React Native Image reference](https://reactnative.dev/docs/0.87/image). This page lists only what desktop adds or changes.
+Upstream props work as documented in the [React Native Image reference](https://reactnative.dev/docs/0.89/image). This page lists only what desktop adds or changes.
 
 ## Desktop props
 

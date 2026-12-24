@@ -10,7 +10,7 @@ react-native-gpui brings React Native to **macOS, Windows and Linux**. The core 
 
 ## How to use these docs
 
-You can start here and read through these docs linearly like a book; or you can read the specific sections you need. Already familiar with React? You can skip [that section](https://reactnative.dev/docs/0.87/intro-react)—or read it for a light refresher.
+You can start here and read through these docs linearly like a book; or you can read the specific sections you need. Already familiar with React? You can skip [that section](https://reactnative.dev/docs/0.89/intro-react)—or read it for a light refresher.
 
 ## Prerequisites
 
@@ -46,4 +46,4 @@ export default YourApp;
 
 Fast Refresh updates the running app as you save the file, so go ahead and try changing the "Try editing me!" text to "Hello, world!"
 
-Next, get to know the foundation of React Native: [Native Components](https://reactnative.dev/docs/0.87/intro-react-native-components).
+Next, get to know the foundation of React Native: [Native Components](https://reactnative.dev/docs/0.89/intro-react-native-components).

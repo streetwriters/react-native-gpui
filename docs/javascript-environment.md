@@ -36,7 +36,7 @@ Syntax transformers make writing code more enjoyable by allowing you to use new 
 
 React Native ships with the [Babel JavaScript compiler](https://babeljs.io). Check [Babel documentation](https://babeljs.io/docs/plugins/#transform-plugins) on its supported transformations for more details.
 
-A full list of React Native's enabled transformations can be found in [@react-native/babel-preset](https://github.com/react/react-native/tree/v0.87.1/packages/react-native-babel-preset).
+A full list of React Native's enabled transformations can be found in [@react-native/babel-preset](https://github.com/react/react-native/tree/v0.89.1/packages/react-native-babel-preset).
 
 <table>
 <thead>
@@ -101,8 +101,8 @@ Many standard functions are also available on all the supported JavaScript runti
 
 - [CommonJS `require`](https://nodejs.org/docs/latest/api/modules.html)
 - `md [console.{log, warn, error, info, debug, trace, table, group, groupCollapsed, groupEnd}](https://developer.chrome.com/devtools/docs/console-api)`
-- [`XMLHttpRequest`, `fetch`](https://reactnative.dev/docs/0.87/network)
-- [`{set, clear}{Timeout, Interval, Immediate}, {request, cancel}AnimationFrame`](https://reactnative.dev/docs/0.87/timers)
+- [`XMLHttpRequest`, `fetch`](https://reactnative.dev/docs/0.89/network)
+- [`{set, clear}{Timeout, Interval, Immediate}, {request, cancel}AnimationFrame`](https://reactnative.dev/docs/0.89/timers)
 
 #### ECMAScript 2015 (ES6)
 

@@ -88,6 +88,8 @@ React Native's bridging converts arguments and results, so declare the C++ type 
 | A callback                         | `rngpui::Callback<...>`                                                 |
 | An enum or literal union           | `std::string` or `double`                                               |
 
+An event cannot carry an `ArrayBuffer`; return one from a method instead.
+
 A signature that disagrees with the specification fails to compile.
 
 ## Threads

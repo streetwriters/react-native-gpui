@@ -33,9 +33,9 @@ import { ContextMenuView } from '@react-native-gpui/core/desktop';
 
 ## Props
 
-### [View Props](https://reactnative.dev/docs/0.87/view#props)
+### [View Props](https://reactnative.dev/docs/0.89/view#props)
 
-Inherits [View Props](https://reactnative.dev/docs/0.87/view#props).
+Inherits [View Props](https://reactnative.dev/docs/0.89/view#props).
 
 ---
 

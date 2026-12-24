@@ -3,7 +3,7 @@ id: virtualview
 title: VirtualView
 ---
 
-All upstream props work as documented in the [React Native VirtualView reference](https://reactnative.dev/docs/0.87/virtualview). This page lists only what desktop adds or changes.
+All upstream props work as documented in the [React Native VirtualView reference](https://reactnative.dev/docs/0.89/virtualview). This page lists only what desktop adds or changes.
 
 ## Desktop props
 

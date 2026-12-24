@@ -17,13 +17,13 @@ An app has three places that take time, and a different tool for each:
 
 | Where                | Tool                                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| JavaScript and React | The Performance and Profiler panels of [React Native DevTools](https://reactnative.dev/docs/0.87/react-native-devtools). |
+| JavaScript and React | The Performance and Profiler panels of [React Native DevTools](https://reactnative.dev/docs/0.89/react-native-devtools). |
 | Frames and memory    | The [Perf Monitor](perfmonitor), which shows the frame rates of the renderer and of JavaScript.                          |
 | Native code          | The profiler of your operating system, below.                                                                            |
 
 ## Profiling JavaScript
 
-Open [React Native DevTools](https://reactnative.dev/docs/0.87/react-native-devtools) and use the **Performance** panel to record a trace of the interaction you care about. It shows JavaScript execution, React performance tracks, network events and your own [User Timings](https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/User_timing) on one timeline. The **Profiler** panel records how long React components take to render, and why.
+Open [React Native DevTools](https://reactnative.dev/docs/0.89/react-native-devtools) and use the **Performance** panel to record a trace of the interaction you care about. It shows JavaScript execution, React performance tracks, network events and your own [User Timings](https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/User_timing) on one timeline. The **Profiler** panel records how long React components take to render, and why.
 
 ## Reading the Perf Monitor
 

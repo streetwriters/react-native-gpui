@@ -57,7 +57,7 @@ It adds the `desktop/` folder and installs the packages it needs. Pass `--skip-i
 npx react-native run-desktop
 ```
 
-This builds the desktop app, starts Metro if it is not running, and opens the app. Edit `App.tsx` and the app updates with [Fast Refresh](https://reactnative.dev/docs/0.87/fast-refresh).
+This builds the desktop app, starts Metro if it is not running, and opens the app. Edit `App.tsx` and the app updates with [Fast Refresh](https://reactnative.dev/docs/0.89/fast-refresh).
 
 The first build downloads a prebuilt copy of React Native's C++ runtime for your platform, so only the desktop app itself is compiled. Later builds are incremental. See [Prebuilt runtime](cli#prebuilt-runtime) to change this.
 
@@ -79,7 +79,7 @@ See [Publishing your app](publishing-desktop).
 
 ## What's next
 
-- Learn the [basics of React Native components](https://reactnative.dev/docs/0.87/intro-react-native-components), which work the same way on desktop.
+- Learn the [basics of React Native components](https://reactnative.dev/docs/0.89/intro-react-native-components), which work the same way on desktop.
 - Add [windows](desktop-windows), a [menu](desktop-application-menu), [keyboard shortcuts](desktop-keyboard-shortcuts) and a [tray icon](desktop-tray).
 - Configure the app's name, icon and window in [`desktop.json`](desktop-json).
 - Look up a command in the [CLI reference](cli).

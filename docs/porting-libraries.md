@@ -15,7 +15,7 @@ An adapter is a small package named `@react-native-gpui/<name>`. It lists the up
 {
   "name": "@react-native-gpui/example-library",
   "peerDependencies": {
-    "react-native": "0.87.1",
+    "react-native": "0.89.1",
     "react-native-example-library": "5.10.x"
   },
   "codegenConfig": {
