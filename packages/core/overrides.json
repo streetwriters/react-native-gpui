@@ -19,7 +19,7 @@
       "type": "derived",
       "file": "src-gpui/Libraries/Components/ScrollView/ScrollViewNativeComponent.desktop.js",
       "baseFile": "packages/react-native/Libraries/Components/ScrollView/ScrollViewNativeComponent.js",
-      "baseHash": "eeee1a603e7211afa2441c4eb10d9f25a8c3bb48",
+      "baseHash": "03c80ab274d3522bf5ef5358bfe7e88a0d303b79",
       "issue": 0
     },
     {
@@ -46,7 +46,7 @@
       "type": "derived",
       "file": "src-gpui/Libraries/Components/ScrollView/ScrollView.desktop.js",
       "baseFile": "packages/react-native/Libraries/Components/ScrollView/ScrollView.js",
-      "baseHash": "8f218c6e51209bbe56bba4d3fbb9b6320c718c29",
+      "baseHash": "9fd5ee02c2cdc4981768f2d684c6aafeb93915f1",
       "issue": 0
     },
     {
@@ -61,7 +61,7 @@
       "type": "derived",
       "file": "src-gpui/Libraries/Components/TextInput/TextInputState.desktop.js",
       "baseFile": "packages/react-native/Libraries/Components/TextInput/TextInputState.js",
-      "baseHash": "9ef598defeeaf109527f39b48f77564eba80129a",
+      "baseHash": "e310687c98b6de40bfe9d939639de566a91fca85",
       "issue": 0
     },
     {
@@ -90,35 +90,35 @@
       "type": "patch",
       "file": "ReactCommonOverrides/react/renderer/textlayoutmanager/TextLayoutManager.h",
       "baseFile": "packages/react-native/ReactCommon/react/renderer/textlayoutmanager/platform/cxx/react/renderer/textlayoutmanager/TextLayoutManager.h",
-      "baseHash": "63f2c1afcbc99cde197f9b306bc56384fd6f2e6c",
+      "baseHash": "d793fdfd67dadfdb031adcb67f6eb5279ed07bb4",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/yoga/algorithm/CalculateLayout.cpp",
-      "baseFile": "packages/react-native/ReactCommon/yoga/yoga/yoga/algorithm/CalculateLayout.cpp",
-      "baseHash": "e9d62492daae89288c04d4ff11756257ae3e43a0",
+      "baseFile": "packages/react-native/ReactCommon/yoga/yoga/algorithm/CalculateLayout.cpp",
+      "baseHash": "35fbbecd6d7980bf4aec4e8a02f27527c5fd18e8",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/yoga/YGEnums.h",
-      "baseFile": "packages/react-native/ReactCommon/yoga/yoga/yoga/YGEnums.h",
-      "baseHash": "f96abdf2f58c960d3e82d0343733c18e9370c27c",
+      "baseFile": "packages/react-native/ReactCommon/yoga/yoga/YGEnums.h",
+      "baseHash": "3fa6a2ed92160645b9099f6ad680453dbe39f88b",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/yoga/YGEnums.cpp",
-      "baseFile": "packages/react-native/ReactCommon/yoga/yoga/yoga/YGEnums.cpp",
-      "baseHash": "1e823138684a1381fcd0a042a0b286d8413da589",
+      "baseFile": "packages/react-native/ReactCommon/yoga/yoga/YGEnums.cpp",
+      "baseHash": "dfd624176324125461d373899ff2fca93097788d",
       "issue": 0
     },
     {
       "type": "patch",
       "file": "ReactCommonOverrides/yoga/enums/Errata.h",
-      "baseFile": "packages/react-native/ReactCommon/yoga/yoga/yoga/enums/Errata.h",
-      "baseHash": "5f59ab16a4b39d4e4452263ce78b1bf6a8a6d93a",
+      "baseFile": "packages/react-native/ReactCommon/yoga/yoga/enums/Errata.h",
+      "baseHash": "32a08558396038f28d0257421be72656262cdbf5",
       "issue": 0
     },
     {
@@ -255,10 +255,6 @@
     },
     {
       "type": "platform",
-      "file": "src-gpui/src/private/desktop/types.ts"
-    },
-    {
-      "type": "platform",
       "file": "src-gpui/src/private/desktop/menu.ts"
     },
     {
@@ -301,14 +297,213 @@
       "type": "patch",
       "file": "ReactCommonOverrides/react/renderer/imagemanager/platform/cxx/react/renderer/imagemanager/ImageManager.cpp",
       "baseFile": "packages/react-native/ReactCommon/react/renderer/imagemanager/platform/cxx/react/renderer/imagemanager/ImageManager.cpp",
-      "baseHash": "604eb031600c654f84bd021091e764fa107ddd86",
+      "baseHash": "778e696a73f165b2e9890d571163f58b85b979fd",
       "issue": 0
     },
     {
       "type": "derived",
       "file": "src-gpui/Libraries/ReactNative/RendererProxy.desktop.js",
       "baseFile": "packages/react-native/Libraries/ReactNative/RendererProxy.js",
-      "baseHash": "83c98fa706b08494398f4e47b06c83b6ae8c7f7e",
+      "baseHash": "cf4f2fdeafb35552e3cc433fb40933d7e14f80d1",
+      "issue": 0
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/Libraries/Pressability/Pressability.desktop.js"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/Libraries/Utilities/Platform.desktop.test.js"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/Libraries/Components/SafeAreaView/SafeAreaView.desktop.js"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/app.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/dragDrop.tsx"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/shortcuts.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/useShortcut.tsx"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/WindowControl.tsx"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/DesktopContextMenuViewNativeComponent.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/DesktopNativeRootNativeComponent.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/DesktopNativeSlotNativeComponent.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/DesktopScrollBarNativeComponent.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/DesktopShortcutScopeNativeComponent.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/DesktopWindowControlNativeComponent.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiAlertManager.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiApp.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiAppMenu.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiClipboard.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiContextMenu.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiDevMenu.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiI18nManager.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiLinkingManager.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiNetwork.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiPerfMonitor.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiShare.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiShortcuts.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiTray.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeGpuiWindows.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeSettingsManager.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/specs/NativeVibration.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/accelerator.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/config.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/ContextMenuHost.tsx"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/levels.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/MenuRow.tsx"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/MenuSurface.tsx"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/navigation.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/placement.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/registry.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/safeTriangle.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/theme.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/contextMenu/types.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/nativeRoot/imageProps.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/nativeRoot/NativeRoot.tsx"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/nativeRoot/NativeSlot.tsx"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/nativeRoot/NativeVirtualList.tsx"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/nativeRoot/reconciler.ts"
+    },
+    {
+      "type": "platform",
+      "file": "src-gpui/src/private/desktop/nativeRoot/slots.ts"
+    },
+    {
+      "type": "patch",
+      "file": "ReactCommonOverrides/react/renderer/animated/internal/NativeAnimatedAllowlist.h",
+      "baseFile": "packages/react-native/ReactCommon/react/renderer/animated/internal/NativeAnimatedAllowlist.h",
+      "baseHash": "57d32b93a65384f41fbcf71c6b58636a7d8c2010",
       "issue": 0
     }
   ]

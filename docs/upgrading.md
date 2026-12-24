@@ -32,6 +32,6 @@ For each React Native release, the platform is upgraded in these steps:
 
 1. Bump the pinned `react-native` version.
 2. Merge upstream changes into the files the platform overrides, with an override tool, and refresh the vendored copies.
-3. Validate the override manifest in CI, so that no unrecorded or stale override lands.
+3. Validate the override manifest with `node packages/core/scripts/check-overrides.mjs`, which CI runs too, so that no unrecorded or stale override lands. `ReactCxxPlatform` is not in the npm package and is compared by hand.
 4. Rebuild, and fix the Rust host where React Native's C++ interfaces changed. The mounting manager, the scheduler delegate and the text layout manager are the ones to watch.
 5. Run the end-to-end suite on all three operating systems.
