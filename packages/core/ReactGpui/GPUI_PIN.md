@@ -208,6 +208,12 @@ tracked path without a Zed checkout.
   own branch of gpui-fast if we need it (design doc §5).
 - Bump the SHA deliberately; record the new SHA + UPSTREAM Zed commit here.
 
+## Patched dependencies
+
+gpui-fast patches six crates in its own `Cargo.toml`, and Cargo applies patches only from the root manifest. `[patch.crates-io]` in core's `Cargo.toml` repeats four of them, and autolink copies that table into every app. When the pin changes, compare it with the fork's: `accesskit_macos` lives in the fork, so its `rev` is the pin.
+
+Not repeated: the fork's `calloop` (0.14.3) and `windows-capture` (1.4.3) are older than the versions apps resolve, so Cargo would only warn that they are unused.
+
 ## Known limitation: retained views under accessibility
 
 The retained-view fast path is disabled while a screen reader is active:

@@ -244,6 +244,17 @@ export function gpuiKitPatchNames(moduleManifests, appLockfile = '') {
   ];
 }
 
+/** The entries of core's own `[patch.crates-io]` table: the crates GPUI patches. */
+function corePatchEntries(platformRoot) {
+  const manifest = path.join(platformRoot, 'ReactGpui/Cargo.toml');
+  const text = fs.readFileSync(manifest, 'utf8').replace(/\r\n/gu, '\n');
+  const table =
+    /^\[patch\.crates-io\]\n((?:(?!\[).*\n?)*)/mu.exec(text)?.[1] ?? '';
+  return [...table.matchAll(/^([\w-]+)\s*=\s*(\{.*\})\s*$/gmu)].map(
+    ([, name, source]) => [name, source],
+  );
+}
+
 export function managedPatchEntries(platformRoot, base, kitCrates = []) {
   const runtimeCrate = path.join(platformRoot, 'ReactGpui/rn-gpui');
   const pin = gpuiPin(platformRoot);
@@ -271,6 +282,7 @@ export function managedPatchEntries(platformRoot, base, kitCrates = []) {
       crate,
       `{ git = "${pin.gpui.git}", rev = "${pin.gpui.rev}" }`,
     ]),
+    ...corePatchEntries(platformRoot),
   ];
 }
 
@@ -1599,6 +1611,12 @@ export function autolink({ projectRoot = process.cwd(), configFile } = {}) {
     fs.readFileSync(path.join(cargoPath, 'Cargo.toml'), 'utf8'),
   );
   const appLockfile = path.join(desktopRoot, 'Cargo.lock');
+  // A new app starts from the versions core is tested with, not from the newest
+  // of each crate; Cargo drops what the app does not use.
+  const coreLockfile = path.join(platformRoot, 'ReactGpui/Cargo.lock');
+  if (!fs.existsSync(appLockfile) && fs.existsSync(coreLockfile)) {
+    fs.copyFileSync(coreLockfile, appLockfile);
+  }
   appCargo = applyPatchBlock(
     appCargo,
     appCargoManifest,

@@ -392,6 +392,19 @@ test('the app manifest gets a managed patch block pointing at core', () => {
   expect(appCargo).toContain(
     `gpui = { git = "https://github.com/streetwriters/gpui-fast", rev = "${rev}" }`,
   );
+  // The crates GPUI patches, and the versions core is tested with.
+  const patches = coreManifest.slice(coreManifest.indexOf('[patch.crates-io]'));
+  expect(patches).toContain('khronos-egl = {');
+  for (const line of patches.match(/^[\w-]+ = \{.*\}$/gmu))
+    expect(appCargo).toContain(line);
+  expect(
+    fs.readFileSync(path.join(projectRoot, 'desktop/Cargo.lock'), 'utf8'),
+  ).toBe(
+    fs.readFileSync(
+      path.join(repoRoot, 'packages/core/ReactGpui/Cargo.lock'),
+      'utf8',
+    ),
+  );
 });
 
 test('the app manifest gets the module crates in their own sections', () => {
