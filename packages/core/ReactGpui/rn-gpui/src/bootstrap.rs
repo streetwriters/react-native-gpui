@@ -447,6 +447,9 @@ struct WindowStateSaver {
     path: Rc<std::path::PathBuf>,
     /// The latest state, and whether it is on disk.
     latest: Rc<Cell<Option<(SavedWindow, bool)>>>,
+    /// The state a maximized window goes back to. macOS animates the zoom, so
+    /// the latest bounds can be those of a frame of it.
+    unmaximized: Rc<Cell<Option<SavedWindow>>>,
     scheduled: Rc<Cell<bool>>,
 }
 
@@ -455,6 +458,7 @@ impl WindowStateSaver {
         Self {
             path: Rc::new(path),
             latest: Rc::new(Cell::new(restored.map(|saved| (saved, true)))),
+            unmaximized: Rc::new(Cell::new(restored)),
             scheduled: Rc::default(),
         }
     }
@@ -465,8 +469,12 @@ impl WindowStateSaver {
         }
         let maximized = window.is_maximized();
         // A maximized window goes back to the bounds it had before.
-        let saved = match self.latest.get() {
-            Some((previous, _)) if maximized => SavedWindow {
+        let previous = self
+            .unmaximized
+            .get()
+            .or(self.latest.get().map(|(latest, _)| latest));
+        let saved = match previous {
+            Some(previous) if maximized => SavedWindow {
                 maximized,
                 ..previous
             },
@@ -507,6 +515,9 @@ impl WindowStateSaver {
     fn save(&self) {
         if let Some((latest, false)) = self.latest.get() {
             self.latest.set(Some((latest, true)));
+            if !latest.maximized {
+                self.unmaximized.set(Some(latest));
+            }
             save_window_state(&self.path, latest);
         }
     }
