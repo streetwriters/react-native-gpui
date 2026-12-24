@@ -1409,7 +1409,9 @@ pub fn run_with(mut config: DesktopAppConfig) {
     let builtin_command_tx = tx.clone();
     let _ =
         rn_gpui_sys::BUILTIN_COMMAND_HANDLER.set(Box::new(move |tag, component, name, args| {
-            if crate::extensions::component_renderer(component).is_none() {
+            if component != "TextInput"
+                && crate::extensions::component_renderer(component).is_none()
+            {
                 return;
             }
             let _ = builtin_command_tx.send_blocking(MainEvent::BuiltinCommand {
@@ -2877,7 +2879,13 @@ pub fn run_with(mut config: DesktopAppConfig) {
                         };
                         let handle = crate::extensions::StoreHandle::new(store.downgrade());
                         if let Some((window_handle, node)) = target {
-                            let _ = cx.update_window(window_handle, move |_root, _window, cx| {
+                            let _ = cx.update_window(window_handle, move |_root, window, cx| {
+                                if component == "TextInput" {
+                                    node.update(cx, |node, cx| {
+                                        crate::builtins::textinput::input::select_range(node, &args, window, cx);
+                                    });
+                                    return;
+                                }
                                 crate::extensions::run_builtin_command(
                                     &node, &component, &name, &args, &handle, cx,
                                 );

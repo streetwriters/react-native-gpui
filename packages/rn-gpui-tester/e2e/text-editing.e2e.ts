@@ -208,3 +208,18 @@ test('a secure input draws bullets and keeps its text off the clipboard', async 
   await app.waitForIdle();
   expect(await picture('secure')).toBe(secure);
 });
+
+test('setSelection selects a part of the text', async () => {
+  await input('plain').type('a日本語b');
+  await input('select').click();
+  await desktopExpect(app.getByTestId('edit-caret')).toHaveText('1-3');
+  await input('plain').press('backspace');
+  await desktopExpect(input('plain')).toHaveValue('a語b');
+});
+
+test('TextInput.State knows the focused input', async () => {
+  await input('select').click();
+  await app.waitForIdle();
+  await input('focused').click();
+  await desktopExpect(input('focused')).toHaveText('focused plain');
+});

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 const group = (value: string) =>
@@ -11,6 +11,8 @@ function TextEditingFixture() {
   const [replaced, setReplaced] = useState('ab');
   const [secure, setSecure] = useState(true);
   const [caret, setCaret] = useState('');
+  const plain = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [focused, setFocused] = useState('');
   const [height, setHeight] = useState(0);
   const [pressed, setPressed] = useState('none');
   return (
@@ -64,6 +66,7 @@ function TextEditingFixture() {
         style={styles.input}
       />
       <TextInput
+        ref={plain}
         testID="edit-plain"
         onSelectionChange={({ nativeEvent: { selection } }) =>
           setCaret(`${selection.start}-${selection.end}`)
@@ -82,6 +85,24 @@ function TextEditingFixture() {
         style={styles.wrapped}
       />
       <Text testID="edit-caret">{caret}</Text>
+      <Text
+        testID="edit-select"
+        onPress={() => {
+          TextInput.State.focusTextInput(plain.current!);
+          plain.current?.setSelection(1, 3);
+        }}
+      >
+        select
+      </Text>
+      <Text
+        testID="edit-focused"
+        onPress={() => {
+          const input = TextInput.State.currentlyFocusedInput();
+          setFocused(input === plain.current ? 'plain' : 'other');
+        }}
+      >
+        {`focused ${focused}`}
+      </Text>
       <Text testID="edit-height">{String(height)}</Text>
       <Text testID="edit-blank-lines" style={styles.blank}>
         {'a\n\nb'}

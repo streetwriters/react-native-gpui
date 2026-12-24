@@ -896,6 +896,30 @@ pub fn clear_text_input(this: &mut RNNodeView, window: &mut Window, cx: &mut Con
     emit_change(this, window, cx);
 }
 
+/// Selects from `args[0]` to `args[1]`, in UTF-16 units as JavaScript counts.
+pub fn select_range(
+    this: &mut RNNodeView,
+    args: &serde_json::Value,
+    window: &mut Window,
+    cx: &mut Context<RNNodeView>,
+) {
+    let offset = |index: usize| {
+        args.get(index)
+            .and_then(serde_json::Value::as_f64)
+            .map_or(0, |offset| offset.max(0.0) as usize)
+    };
+    if this.component != "TextInput" {
+        return;
+    }
+    let selection = byte_range(&this.input().text, offset(0)..offset(1));
+    if selection == this.input().selection {
+        return;
+    }
+    this.input_mut().selection_anchor = None;
+    this.input_mut().selection = selection;
+    emit_selection(this, window, cx);
+}
+
 impl EntityInputHandler for RNNodeView {
     fn text_for_range(
         &mut self,

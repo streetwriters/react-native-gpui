@@ -15,7 +15,7 @@ const NativeTextInput = NativeComponentRegistry.get('TextInput', () => ({
   uiViewClassName: 'TextInput',
 }));
 const Commands = codegenNativeCommands({
-  supportedCommands: ['focus', 'blur', 'clear'],
+  supportedCommands: ['focus', 'blur', 'clear', 'setSelection'],
 });
 
 const TextInput = React.forwardRef(function GPUITextInput(props, ref) {
@@ -79,6 +79,16 @@ const TextInput = React.forwardRef(function GPUITextInput(props, ref) {
   const nativeRef = React.useRef(null);
   const focusedRef = React.useRef(false);
 
+  React.useLayoutEffect(() => {
+    const instance = nativeRef.current;
+    if (instance == null) return undefined;
+    TextInputState.registerInput(instance);
+    return () => {
+      TextInputState.unregisterInput(instance);
+      TextInputState.blurInput(instance);
+    };
+  }, []);
+
   React.useEffect(() => {
     if (autoFocus && nativeRef.current) Commands.focus(nativeRef.current);
   }, [autoFocus]);
@@ -124,6 +134,9 @@ const TextInput = React.forwardRef(function GPUITextInput(props, ref) {
       clear() {
         Commands.clear(instance);
       },
+      setSelection(start, end) {
+        Commands.setSelection(instance, start, end);
+      },
       isFocused() {
         return focusedRef.current;
       },
@@ -153,4 +166,10 @@ const TextInput = React.forwardRef(function GPUITextInput(props, ref) {
 });
 
 TextInput.displayName = 'TextInput';
+TextInput.State = {
+  blurTextInput: TextInputState.blurTextInput,
+  currentlyFocusedField: TextInputState.currentlyFocusedField,
+  currentlyFocusedInput: TextInputState.currentlyFocusedInput,
+  focusTextInput: TextInputState.focusTextInput,
+};
 export default TextInput;

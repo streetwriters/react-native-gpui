@@ -998,6 +998,9 @@ void GpuiMountingManager::dispatchCommand(
       rn_gpui_on_text_input_command(tag, false);
     } else if (name == "clear") {
       rn_gpui_on_text_input_clear(tag);
+    } else if (name == "setSelection") {
+      rn_gpui_on_builtin_command(
+          tag, std::string(componentName), name, folly::toJson(args).c_str());
     }
     return;
   }
