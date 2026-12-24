@@ -1845,6 +1845,15 @@ pub fn run_with(mut config: DesktopAppConfig) {
         let _ = window.update(cx, |_root, window, _cx| {
             crate::desktop::platform_window::apply_app_icon(window);
         });
+        // GPUI asks for a maximized window before it maps it, and an X11 window
+        // manager ignores that for a window it does not manage yet.
+        #[cfg(target_os = "linux")]
+        if !opens_hidden
+            && !crate::desktop::capabilities::is_wayland()
+            && restored_bounds.is_some_and(|saved| saved.maximized)
+        {
+            let _ = window.update(cx, |_root, window, _cx| window.zoom_window());
+        }
         let window_id = window.window_id();
         // What the compositor actually gave, which is the only authority on
         // whether the request for client-side decorations was granted. A window
