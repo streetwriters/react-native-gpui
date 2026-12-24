@@ -99,9 +99,16 @@ module.exports = {
     const args = ['-emit-binary', '-out', output];
     if (!dev) args.push('-w', '-O');
     if (sourcemapInput) args.push('-source-map', sourcemapInput);
-    if (sourcemapOutput) args.push('-output-source-map', sourcemapOutput);
+    if (sourcemapOutput) args.push('-output-source-map');
     args.push(input);
     execFileSync(compilerPath(), args, { stdio: 'inherit' });
+    // The compiler chooses the name itself.
+    if (
+      sourcemapOutput &&
+      path.resolve(sourcemapOutput) !== `${path.resolve(output)}.map`
+    ) {
+      fs.renameSync(`${output}.map`, sourcemapOutput);
+    }
     return { output };
   },
 };

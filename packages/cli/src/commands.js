@@ -560,6 +560,8 @@ export async function runDesktop({
   let extraResources = [];
   // The addons a release bundle loads, collected next to it.
   let nodeAddonsDir;
+  // From what a release ships back to the sources.
+  let sourceMapPath;
 
   // A debug build normally loads its JavaScript from Metro. The test driver has
   // no Metro, so a build made for it also writes the bundle it will load.
@@ -587,6 +589,15 @@ export async function runDesktop({
       release ? 'false' : 'true',
     ];
     if (fs.existsSync(metroConfig)) bundleArgs.push('--config', metroConfig);
+    if (release) {
+      sourceMapPath = `${bundlePath}.map`;
+      bundleArgs.push(
+        '--sourcemap-output',
+        sourceMapPath,
+        '--sourcemap-sources-root',
+        projectRoot,
+      );
+    }
     run(npxCommand, npxArgs(bundleArgs), { cwd: projectRoot, shell: npxShell });
 
     if (release) {
@@ -610,10 +621,18 @@ export async function runDesktop({
           ? engineBundle.bundleExtension
           : '.js';
       const compiledPath = `${bundlePath.replace(/\.[^./\\]+$/u, '')}${extension}`;
+      const compilerMap = `${compiledPath}.map`;
+      fs.rmSync(compilerMap, { force: true });
       const compiled = engineBundle.compile({
         input: bundlePath,
         output: compiledPath,
+        sourcemapOutput: compilerMap,
         dev: false,
+      });
+      sourceMapPath = composeSourceMap({
+        projectRoot,
+        bundleMap: sourceMapPath,
+        compilerMap,
       });
       runtimeBundlePath = path.resolve(
         projectRoot,
@@ -777,7 +796,13 @@ export async function runDesktop({
 
   // The file the runtime was told to load: the engine's compiled output in a
   // release build, the Metro bundle otherwise. `package-desktop` stages it.
-  return { runtimeBundlePath, bundlePath, extraResources, nodeAddonsDir };
+  return {
+    runtimeBundlePath,
+    bundlePath,
+    extraResources,
+    nodeAddonsDir,
+    sourceMapPath,
+  };
 }
 
 const appPackageName = (projectRoot, packageJson) =>
@@ -1772,6 +1797,23 @@ export async function runBundleHooks(context) {
 }
 
 /**
+ * Joins the bundler's source map with the compiler's, in place of the first.
+ * Returns its path, or `undefined` when the engine's compiler wrote no map: the
+ * bundler's alone does not describe what it compiled.
+ */
+function composeSourceMap({ projectRoot, bundleMap, compilerMap }) {
+  if (!fs.existsSync(compilerMap)) return undefined;
+  const compose = createRequire(path.join(projectRoot, 'package.json')).resolve(
+    'react-native/scripts/compose-source-maps',
+  );
+  run(process.execPath, [compose, bundleMap, compilerMap, '-o', bundleMap], {
+    cwd: projectRoot,
+  });
+  fs.rmSync(compilerMap);
+  return bundleMap;
+}
+
+/**
  * Copy the bundle a release should ship to `desktop/build/package/index.bundle`.
  *
  * One name, one file, and the content is whatever the engine produced. A
@@ -1967,6 +2009,11 @@ async function packageDesktopIn({ projectRoot, targets, outDir }) {
   // After the packages, not before: cargo-packager writes `dist` itself and would
   // remove anything already there.
   copyDebugSymbols({ crateDir, binaryName, outDir: packagerConfig.outDir });
+  if (build.sourceMapPath) {
+    const map = path.join(packagerConfig.outDir, 'index.bundle.map');
+    fs.copyFileSync(build.sourceMapPath, map);
+    console.log(`source map: ${map}`);
+  }
   for (const file of produced) console.log(file);
   return produced;
 }

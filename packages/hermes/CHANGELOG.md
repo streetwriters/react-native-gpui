@@ -5,6 +5,7 @@ All notable changes to `@react-native-gpui/hermes` are listed here. Each version
 ## Unreleased
 
 - The engine binaries are checked against the SHA-256 digests in `package.json` before they are unpacked.
+- `compile` accepts `sourcemapOutput`. It passed the name to the compiler as another input file, which failed.
 
 ## 0.87.0-alpha.2 - 2026-11-30
 

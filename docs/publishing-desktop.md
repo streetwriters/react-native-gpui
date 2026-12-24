@@ -49,6 +49,8 @@ The installer is unsigned unless `WINDOWS_CERTIFICATE_THUMBPRINT` is set to the 
 
 Packaging builds in `packaging/` inside the target folder (`desktop/build/target/packaging` by default), because the binary it ships has no absolute runtime paths and is stripped. The binary `run-desktop --release` builds in `desktop/build/target/release` is not touched. The first package build compiles the dependencies once more, and later ones are incremental.
 
+The debug symbols of the binary and `index.bundle.map`, the source map of the bundle, are written next to the packages. Keep both with each release to read its [crash reports](debugging-release-builds).
+
 Each run rebuilds `desktop/build/package` from scratch, so a file that a bundle hook no longer produces is not shipped.
 
 ## The C++ runtime on Windows

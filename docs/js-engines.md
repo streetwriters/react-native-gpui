@@ -85,13 +85,13 @@ The debugger needs no hook of its own: the runtime's `getRuntimeTargetDelegate()
 
 The module named by `bundle` may export:
 
-| Export                                                           | Purpose                                                                                                                     |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `ensureBinaries()`                                               | Installs what the engine needs on this machine. `run-desktop` calls it before it bundles or builds.                         |
-| `metroConfig()`                                                  | The Metro configuration the engine needs. For Hermes: `transformer.unstable_transformProfile = 'hermes-stable'`.            |
-| `compile({input, output, sourcemapInput, sourcemapOutput, dev})` | Compiles the bundle into the format the engine ships, and returns `{output}`. Without it, a release ships plain JavaScript. |
-| `bundleExtension`                                                | The file extension of the compiled bundle, such as `.hbc`. Defaults to `.js`.                                               |
-| `bytecodeMagic`                                                  | The first bytes of the compiled output, as a `Buffer`. `package-desktop` uses it to check that `compile` produced bytecode. |
+| Export                                                           | Purpose                                                                                                                                                                                                 |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ensureBinaries()`                                               | Installs what the engine needs on this machine. `run-desktop` calls it before it bundles or builds.                                                                                                     |
+| `metroConfig()`                                                  | The Metro configuration the engine needs. For Hermes: `transformer.unstable_transformProfile = 'hermes-stable'`.                                                                                        |
+| `compile({input, output, sourcemapInput, sourcemapOutput, dev})` | Compiles the bundle into the format the engine ships, and returns `{output}`. It writes its source map, from the output to `input`, to `sourcemapOutput`. Without it, a release ships plain JavaScript. |
+| `bundleExtension`                                                | The file extension of the compiled bundle, such as `.hbc`. Defaults to `.js`.                                                                                                                           |
+| `bytecodeMagic`                                                  | The first bytes of the compiled output, as a `Buffer`. `package-desktop` uses it to check that `compile` produced bytecode.                                                                             |
 
 `package-desktop` always stages the bundle as `index.bundle`, whatever the engine produced. With a `compile` hook and a `bytecodeMagic`, the output is verified, and the error names the engine. With a `compile` hook and no magic, its output is trusted. Without a `compile` hook, the app ships JavaScript.
 
