@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/streetwriters/Loom",
-  "commit": "a25593b35ec19ac9456200374609fc2fff00a5d9",
+  "commit": "f6d1ff2bb408da5c2e9c1310722a5724bd9f8c38",
   "branch": "main",
   "packagePath": "packages/react-native-loom",
   "version": "0.89.0-rc.4",
-  "archiveUrl": "https://codeload.github.com/streetwriters/Loom/tar.gz/a25593b35ec19ac9456200374609fc2fff00a5d9",
-  "sha256": "f6b7d2f01008a6661ad1a5bb9fc2fb599ac9942ba0b1c37c4d1252e8d630b35a"
+  "archiveUrl": "https://codeload.github.com/streetwriters/Loom/tar.gz/f6d1ff2bb408da5c2e9c1310722a5724bd9f8c38",
+  "sha256": "592cb77ae6a5e7916b7ff0611cdfac286a5700515e27b5a296516f5edc5134d9"
 }

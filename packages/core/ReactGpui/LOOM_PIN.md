@@ -6,8 +6,8 @@ The [Loom](https://github.com/streetwriters/Loom) renderer is not on npm, so we 
 
 - Repository: https://github.com/streetwriters/Loom
 - Branch: `main`
-- Commit: `a25593b35ec19ac9456200374609fc2fff00a5d9`, `packages/react-native-loom` 0.89.0-rc.4, for React Native 0.89.1
-- Archive: `https://codeload.github.com/streetwriters/Loom/tar.gz/<commit>`, SHA-256 `f6b7d2f01008a6661ad1a5bb9fc2fb599ac9942ba0b1c37c4d1252e8d630b35a`
+- Commit: `f6d1ff2bb408da5c2e9c1310722a5724bd9f8c38`, `packages/react-native-loom` 0.89.0-rc.4, for React Native 0.89.1
+- Archive: `https://codeload.github.com/streetwriters/Loom/tar.gz/<commit>`, SHA-256 `592cb77ae6a5e7916b7ff0611cdfac286a5700515e27b5a296516f5edc5134d9`
 
 ## How it is used
 

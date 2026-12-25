@@ -835,6 +835,10 @@ void GpuiLoomHost::onCreate(
   }
   node.props = operation.props;
   parseView(context, node);
+  if (!node.compat && operation.parsedProps != nullptr) {
+    // The copy a shared transition flies has its props parsed only.
+    drawParsed(operation.parsedProps, node);
+  }
   if (hasPending) {
     if (pending.text) {
       node.text = std::move(pending.text);
@@ -868,13 +872,8 @@ void GpuiLoomHost::onUpdateProps(
               node->compat->props,
               RawProps(operation.props.toDynamic()));
   }
-  // A frame of a layout animation has its props parsed only, or names the
-  // opacity it hides a view with. The next commit goes on from React's own.
-  const bool animates = operation.parsedProps != nullptr &&
-      (operation.props.empty() ||
-       (operation.props.size() == 1 &&
-        operation.props.get(LoomKey::Opacity) != nullptr));
-  if (animates) {
+  // The next commit goes on from React's own props, not from the frame's.
+  if (operation.animationFrame && operation.parsedProps != nullptr) {
     drawParsed(operation.parsedProps, *node);
   } else {
     // A removed prop comes as a null; an animated style sends only its own.
